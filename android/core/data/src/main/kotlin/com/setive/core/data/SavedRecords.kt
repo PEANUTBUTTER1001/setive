@@ -75,19 +75,18 @@ class SavedRecords(
 
     private fun show(block: (Records) -> Records) = state.update { now ->
         if (now !is RecordState.Ready) return
-        val next = block(now.records)
-        now.copy(
-            records = next,
-            exercises = if (next.customExercises == now.records.customExercises) now.exercises else exercises(next),
-        )
+        now.with(block(now.records))
     }
+
+    private fun RecordState.Ready.with(next: Records) =
+        copy(records = next, exercises = if (next.customExercises == records.customExercises) exercises else exercises(next))
 
     override suspend fun commit(block: (Records) -> Records): Boolean = withContext(io) {
         val now = state.value as? RecordState.Ready ?: return@withContext false
         val next = block(now.records)
         if (!write(next)) return@withContext false
         // 쓰는 사이에 화면에서 바꾼 내용이 있으면 그 위에 다시 적용
-        state.update { if (it is RecordState.Ready) it.copy(records = if (it.records === now.records) next else block(it.records)) else it }
+        state.update { if (it is RecordState.Ready) it.with(if (it.records === now.records) next else block(it.records)) else it }
         save()
         true
     }

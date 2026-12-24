@@ -14,7 +14,9 @@ class TimerAccess @Inject constructor(
     private val alarm: TimerAlarm,
     private val notifier: TimerNotifier,
 ) {
+    val isNotificationAllowed get() = notifier.isAllowed
     val canNotify get() = notifier.isOn
+    val canNotifyEnd get() = notifier.isEndOn
     val canAlarmOnTime get() = alarm.isExact
 
     fun notificationSettings() =

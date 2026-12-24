@@ -99,7 +99,7 @@ fun WorkoutSet.normalized(): WorkoutSet = copy(
     seconds = secondsCount?.let(::plain) ?: seconds,
 )
 
-private fun plain(value: Double) = if (value == floor(value)) value.toLong().toString() else value.toString()
+private fun plain(value: Double) = if (value == floor(value)) value.toLong().toString() else value.toBigDecimal().stripTrailingZeros().toPlainString()
 
 /** 볼륨 막대와 세트 모양에 쓰는 크기 */
 fun WorkoutSet.magnitude(type: RecordType): Double = when (type) {

@@ -88,6 +88,7 @@ abstract class AppScreenTest private constructor(private val scene: String, case
         val (word, width) = mapOf(
             "sheet-finish" to ("끝내시겠습니" to 320), "sheet-leave" to ("나가시겠습니" to 320),
             "sheet-record-delete" to ("삭제하시겠습니" to 360), "sheet-record-discard" to ("버리시겠습니" to 320),
+            "sheet-restore" to ("바꾸시겠습니" to 320), "sheet-wipe" to ("삭제하시겠습니" to 360),
         )[scene] ?: return emptySet()
         if (case.width != width || case.font != 200) return emptySet()
         return setOf("글자 없음: \"${word}까\"", "글자 없음: \"?\"", "남는 글자: \"$word\"", "남는 글자: \"까?\"")
@@ -174,4 +175,14 @@ class RecordsScreensTest(scene: String, case: Case) : AppScreenTest(scene, case)
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class RecordScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
     companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("record", "record-edit", "record-error", "sheet-record", "sheet-record-delete", "sheet-record-discard") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class SettingsScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("settings", "settings-off", "settings-empty", "plates", "plates-lb") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class DocumentScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("doc-help", "doc-privacy", "doc-terms", "sheet-restore", "sheet-unreadable", "sheet-wipe") }
 }

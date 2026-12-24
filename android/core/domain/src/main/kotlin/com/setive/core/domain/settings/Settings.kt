@@ -4,7 +4,8 @@ import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.workout.PlateSetup
 import com.setive.core.domain.workout.WeightUnit
 
-enum class ThemeChoice(val label: String) { System("시스템"), Light("라이트"), Dark("다크") }
+/** [isDark]가 없으면 휴대폰을 따름 */
+enum class ThemeChoice(val label: String, val isDark: Boolean?) { System("시스템", null), Light("라이트", false), Dark("다크", true) }
 
 /** [scale]은 휴대폰의 글자 크기에 곱함 */
 enum class TextSize(val label: String, val scale: Float) { Normal("기본", 1f), Large("크게", 1.15f), Huge("아주 크게", 1.3f) }

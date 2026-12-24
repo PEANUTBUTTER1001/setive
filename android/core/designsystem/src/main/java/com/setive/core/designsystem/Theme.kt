@@ -2,6 +2,7 @@ package com.setive.core.designsystem
 
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,6 +20,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.setive.core.domain.settings.Settings
+import com.setive.core.domain.settings.TextSize
 
 internal val LocalScale = staticCompositionLocalOf { 1f }
 
@@ -28,14 +31,15 @@ internal val LocalScale = staticCompositionLocalOf { 1f }
  * 글자를 작게 쓰는 설정에서는 글자만 줄여 누르는 영역이 좁아지지 않게 한다.
  */
 @Composable
-fun SetiveTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun SetiveTheme(dark: Boolean = isSystemInDarkTheme(), textSize: TextSize = TextSize.Normal, content: @Composable () -> Unit) {
     val base = LocalDensity.current
-    val scale = base.fontScale.coerceAtLeast(1f)
+    val font = Settings.fontScale(base.fontScale, textSize)
+    val scale = font.coerceAtLeast(1f)
     CompositionLocalProvider(
         LocalColors provides if (dark) DarkColors else LightColors,
         LocalScale provides scale,
         LocalIndication provides PressIndication,
-        LocalDensity provides Density(base.density * scale, base.fontScale.coerceAtMost(1f)),
+        LocalDensity provides Density(base.density * scale, font.coerceAtMost(1f)),
         content = content,
     )
 }

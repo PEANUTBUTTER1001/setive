@@ -22,6 +22,8 @@ import com.setive.core.domain.workout.changeSettings
 import com.setive.core.domain.workout.errors
 import com.setive.core.domain.workout.problem
 import com.setive.core.domain.workout.toRoutine
+import com.setive.core.domain.workout.SetField
+import com.setive.core.domain.workout.normalized
 import com.setive.core.domain.workout.totals
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -130,6 +132,34 @@ class RecordEditorTest {
         assertTrue(made.items.single().sets.none { it.done })
         editor.saveRoutine(made)
         assertEquals(recent.endAt, records.routines.first().items[0].goalSetAt)
+    }
+
+    @Test
+    fun goalEditedWhileSavingARecordAsARoutineIsUsedNext() = runBlocking {
+        val made = recent.toRoutine()
+        editor.saveRoutine(made.copy(items = made.items.map { item -> item.copy(sets = item.sets.map { it.copy(weight = "65") }) }), made)
+        session.startRoutine(made.id)
+        assertEquals("65", records.active!!.items[0].sets[0].weight)
+    }
+
+    @Test
+    fun typeIsLockedOnceASetIsDoneInTheRunningWorkout() = runBlocking {
+        val id = editor.saveExercise(draft("랜드마인"), null)!!
+        session.startFree()
+        session.add(listOf(id))
+        editor.saveExercise(draft("랜드마인", RecordType.Bodyweight), id)
+        assertEquals(RecordType.Bodyweight, state.exercises[id].type)
+        val item = records.active!!.items[0]
+        session.type(item.id, item.sets[0].id, SetField.Reps, "8")
+        session.check(item.id, item.sets[0].id)
+        editor.saveExercise(draft("랜드마인", RecordType.Time), id)
+        assertEquals(RecordType.Bodyweight, state.exercises[id].type)
+    }
+
+    @Test
+    fun smallNumbersAreWrittenWithoutAnExponent() {
+        assertEquals("0.0005", WorkoutSet("s", weight = "0.0005", reps = "8").normalized().weight)
+        assertEquals("62.5", WorkoutSet("s", weight = "62.50", reps = "8").normalized().weight)
     }
 
     @Test

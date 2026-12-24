@@ -28,6 +28,9 @@ interface TimerController {
     fun allowWindow()
     fun updateOptions(change: (TimerOptions) -> TimerOptions)
 
+    /** 휴식이 끝날 때 나는 소리를 들려줌. 휴대폰이 무음이면 나지 않음 */
+    fun playSound()
+
     /** 앱 화면이 보이는지 알림. 보일 때는 종료를 소리·진동으로만 알리고 알림은 띄우지 않음 */
     fun setAppVisible(visible: Boolean)
 

@@ -95,6 +95,8 @@ class TimerEngine @Inject constructor(
         notifier.setSignal(options.value)
     }
 
+    override fun playSound() = notifier.signalInApp(TimerOptions(sound = true, vibration = false))
+
     override fun setAppVisible(visible: Boolean) {
         // 앱이 꺼져 있던 동안 이미 끝난 휴식은 뒤늦게 소리로 알리지 않음
         if (visible && !appVisible && isPast()) set(timer.value?.over())

@@ -49,6 +49,7 @@ import com.setive.core.designsystem.rem
 import com.setive.core.designsystem.textStyle
 import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerController
+import com.setive.core.domain.timer.TimerPermissions
 import com.setive.core.domain.timer.TimerStatus
 import com.setive.core.domain.timer.clockText
 import com.setive.core.domain.timer.durationText
@@ -59,7 +60,7 @@ import kotlinx.coroutines.delay
 
 /** 크게 보는 타이머. 따로 켠 타이머와 세트 휴식이 함께 씀 */
 @Composable
-fun TimerScreen(viewModel: WorkoutViewModel, phone: PhoneActions, onBack: () -> Unit) {
+fun TimerScreen(viewModel: WorkoutViewModel, phone: PhoneActions, onSettings: () -> Unit, onBack: () -> Unit) {
     val controller = viewModel.timer
     val timer by controller.timer.collectAsStateWithLifecycle()
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
@@ -91,7 +92,7 @@ fun TimerScreen(viewModel: WorkoutViewModel, phone: PhoneActions, onBack: () -> 
                     },
                     onSmallWindow = phone.openSmallWindow,
                 )
-                PhoneNotice(viewModel, phone, Modifier.padding(top = 0.75.rem))
+                PhoneNotice(viewModel, phone, onSettings, Modifier.padding(top = 0.75.rem))
             }
         }
     }

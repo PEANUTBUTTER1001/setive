@@ -45,16 +45,19 @@ import com.setive.core.domain.RecordFormat
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.workout.ExerciseDraft
+import com.setive.core.domain.workout.Library
 import com.setive.core.domain.workout.LoadProblem
 import com.setive.core.domain.workout.RecordEditor
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.RecordStore
 import com.setive.core.domain.workout.Routine
-import com.setive.core.domain.workout.Starter
+import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.Workout
+import com.setive.core.domain.workout.changeSettings
 import com.setive.core.domain.workout.dayOf
 import com.setive.core.domain.workout.newId
 import com.setive.core.domain.workout.ready
+import com.setive.core.domain.workout.settings
 import com.setive.core.domain.workout.toRoutine
 import com.setive.feature.exercise.ExerciseFormScreen
 import com.setive.feature.exercise.ExerciseScreen
@@ -70,6 +73,15 @@ import com.setive.feature.routine.RoutineEditScreen
 import com.setive.feature.routine.RoutinesScreen
 import com.setive.feature.routine.StarterRows
 import com.setive.feature.routine.StarterScreen
+import com.setive.feature.settings.BackupEvent
+import com.setive.feature.settings.BackupSheet
+import com.setive.feature.settings.BackupSheets
+import com.setive.feature.settings.BackupViewModel
+import com.setive.feature.settings.Document
+import com.setive.feature.settings.DocumentScreen
+import com.setive.feature.settings.PlatesScreen
+import com.setive.feature.settings.SettingsActions
+import com.setive.feature.settings.SettingsScreen
 import com.setive.feature.workout.HomeScreen
 import com.setive.feature.workout.LoadNotice
 import com.setive.feature.workout.MiniDock
@@ -110,6 +122,10 @@ private object Route {
 
     /** 운동 기록을 옮긴 새 루틴 */
     const val RECORD_ROUTINE = "routine-from:"
+
+    /** 봉과 원판. 뒤에 처음 보여 줄 단위 */
+    const val PLATES = "plates:"
+    const val DOCUMENT = "document:"
 }
 
 private object Tab {
@@ -132,10 +148,15 @@ private val tabs = listOf(
 @Composable
 fun SetiveScreen(
     workouts: WorkoutViewModel,
+    backups: BackupViewModel,
     store: RecordStore,
-    starters: List<Starter>,
+    library: Library,
     format: RecordFormat,
     phone: PhoneActions,
+    /** 시스템의 파일 고르기 창을 엶 */
+    onSaveBackup: () -> Unit,
+    onOpenBackup: () -> Unit,
+    version: String,
     systemBars: WindowInsets = WindowInsets.safeDrawing,
     navigationBar: WindowInsets = WindowInsets.navigationBars,
     startTab: Int = Tab.HOME,
@@ -143,6 +164,7 @@ fun SetiveScreen(
     startRecords: RecordsView = RecordsView(),
 ) {
     val messages = workouts.messages
+    val starters = library.starters
     val editor = remember(store, messages) { RecordEditor(store, messages, workouts.clock::millis) }
     val sheets = remember { SheetHost() }
     val holder = rememberSaveableStateHolder()
@@ -157,6 +179,9 @@ fun SetiveScreen(
     var search by rememberSaveable { mutableStateOf(listOf("", "", "")) }
 
     var recordsView by rememberSaveable(stateSaver = RecordsView.Saver) { mutableStateOf(startRecords) }
+
+    /** 설정을 열면 알림 묶음부터 보여 줌 */
+    var toAlerts by rememberSaveable { mutableStateOf(false) }
 
     /** 저장하지 않은 내용이 있는 화면 */
     var unsaved by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -185,9 +210,17 @@ fun SetiveScreen(
     }
     val markUnsaved = { on: Boolean -> if (route != null) unsaved = if (on) unsaved + route else unsaved - route }
 
+    // 다른 화면으로 곧장 옮길 때 적던 내용이 있으면 먼저 되물음
+    fun leave(act: () -> Unit) = if (unsaved.isEmpty()) act() else sheets.show { close -> LeaveSheet(close, act) }
+    val openAlerts = {
+        leave {
+            toAlerts = true
+            showTab(Tab.SETTINGS)
+        }
+    }
+    val openPlates = { push(Route.PLATES) }
+
     LaunchedEffect(Unit) {
-        // 알림을 눌러 다른 화면으로 옮길 때 적던 내용이 있으면 먼저 되물음
-        fun leave(act: () -> Unit) = if (unsaved.isEmpty()) act() else sheets.show { close -> LeaveSheet(close, act) }
         workouts.events.collect {
             when (it) {
                 WorkoutEvent.OpenWorkout -> leave { show(listOf(Route.WORKOUT)) }
@@ -198,6 +231,12 @@ fun SetiveScreen(
                     show(listOf(Route.SUMMARY + it.workoutId))
                 }
             }
+        }
+    }
+    LaunchedEffect(Unit) {
+        backups.events.collect {
+            workouts.pickedSec.value = null
+            if (it == BackupEvent.Wiped) home() else show(emptyList())
         }
     }
     BackHandler(stack.isNotEmpty() || tab != Tab.HOME) { if (stack.isEmpty()) home() else pop() }
@@ -219,7 +258,7 @@ fun SetiveScreen(
             workouts, ready, openTimer,
             starters = { Starters() },
             loadNotice = loadNotice,
-            onHelp = messages::notReady,
+            onHelp = { push(Route.DOCUMENT + Document.Help.name) },
             onWeek = {
                 recordsView = recordsView.thisWeek()
                 showTab(Tab.RECORDS)
@@ -243,6 +282,24 @@ fun SetiveScreen(
 
         @Composable
         fun Records() = RecordsScreen(ready, recordsView, { recordsView = it }, today, workouts.clock::millis, openRecord, openExercise, home)
+
+        @Composable
+        fun Settings() {
+            val permissions by workouts.permissions.collectAsStateWithLifecycle()
+            SettingsScreen(
+                ready, store, workouts.timer, permissions,
+                SettingsActions(workouts::askNotification, phone.openNotificationSettings, phone.openAlarmSettings, onSaveBackup, onOpenBackup),
+                library.exercises.size, version, toAlerts,
+                onAlertsShown = { toAlerts = false },
+                onDefaultRest = {
+                    store.changeSettings { settings -> settings.copy(restSec = it) }
+                    workouts.pickedSec.value = null
+                },
+                onPlates = openPlates,
+                onDocument = { push(Route.DOCUMENT + it.name) },
+                onWipe = { backups.sheet.value = BackupSheet.Wipe },
+            )
+        }
 
         @Composable
         fun Record(workout: Workout, fresh: Boolean) = RecordScreen(
@@ -271,11 +328,13 @@ fun SetiveScreen(
 
         @Composable
         fun EditExercise(start: ExerciseDraft, id: String?) {
-            val adds = id == null && stack.getOrNull(stack.lastIndex - 1) == Route.PICK
+            val below = stack.getOrNull(stack.lastIndex - 1)
+            val adds = id == null && below == Route.PICK
             ExerciseFormScreen(
                 start, id, adds, ready, editor, messages, markUnsaved,
                 onSaved = {
-                    if (id == null) created = it
+                    // 내 종목에서 만들었으면 받아 갈 화면이 없음
+                    if (adds || id == null && below.after(Route.BROWSE) != null) created = it
                     pop()
                 },
                 onBack = pop,
@@ -289,9 +348,9 @@ fun SetiveScreen(
             val starter = route.after(Route.STARTER)?.let { id -> starters.firstOrNull { it.id == id } }
             val record = listOf(Route.SUMMARY, Route.RECORD, Route.EDIT_RECORD, Route.RECORD_ROUTINE).firstNotNullOfOrNull(route::after)?.let { id -> records.workouts.firstOrNull { it.id == id } }
             when {
-                route == Route.TIMER -> TimerScreen(workouts, phone, pop)
+                route == Route.TIMER -> TimerScreen(workouts, phone, openAlerts, pop)
                 route == Route.WORKOUT && active != null -> WorkoutScreen(
-                    workouts, ready, active, phone, pop,
+                    workouts, ready, active, phone, openAlerts, pop,
                     onPickExercises = { push(Route.PICK) },
                     onExercise = openExercise,
                     saveNotice = saveNotice,
@@ -304,6 +363,10 @@ fun SetiveScreen(
                     },
                 )
                 route.startsWith(Route.BROWSE) -> PickExercises(onAdd = null, BodyPart.entries.firstOrNull { Route.BROWSE + it.name == route })
+                route.startsWith(Route.PLATES) -> PlatesScreen(
+                    records.settings, WeightUnit.entries.firstOrNull { Route.PLATES + it.name == route } ?: records.settings.unit, store::changeSettings, pop,
+                )
+                route.startsWith(Route.DOCUMENT) -> DocumentScreen(Document.valueOf(route.removePrefix(Route.DOCUMENT)), { push(Route.DOCUMENT + it.name) }, pop)
                 route == Route.MY_EXERCISES -> MyExercisesScreen(
                     records.customExercises, editor,
                     onNew = { newExercise(null, null, "") },
@@ -359,6 +422,7 @@ fun SetiveScreen(
                                 route != null -> Body(route)
                                 tab == Tab.ROUTINES -> Routines()
                                 tab == Tab.RECORDS -> Records()
+                                tab == Tab.SETTINGS -> Settings()
                                 else -> Home()
                             }
                         }
@@ -373,12 +437,13 @@ fun SetiveScreen(
                     }
                 }
                 if (route == null) {
-                    TabBar(tabs, tab, { if (it > Tab.RECORDS) messages.notReady() else if (it != tab) showTab(it) }, insets = navigationBar)
+                    TabBar(tabs, tab, { if (it != tab) showTab(it) }, insets = navigationBar)
                 } else {
                     Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(navigationBar.union(WindowInsets.ime)))
                 }
             }
-            WorkoutSheets(workouts, ready, phone, onPlateSettings = messages::notReady)
+            WorkoutSheets(workouts, ready, phone, onPlateSettings = openPlates)
+            BackupSheets(backups, ready, onSaveBackup, onOpenBackup)
             if (sheets.content != null) BackHandler(onBack = sheets::close)
             sheets.Content()
         }

@@ -22,17 +22,21 @@ import com.setive.core.designsystem.Screen
 import com.setive.core.designsystem.SetKindSheet
 import com.setive.core.designsystem.fixed
 import com.setive.core.designsystem.of
+import com.setive.core.domain.Backup
 import com.setive.core.domain.Messages
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.timer.RestLabel
+import com.setive.core.domain.timer.TimerOptions
 import com.setive.core.domain.timer.TimerStatus
 import com.setive.core.domain.timer.durationText
 import com.setive.core.domain.workout.ExerciseDraft
 import com.setive.core.domain.workout.Period
 import com.setive.core.domain.workout.RecordEditor
 import com.setive.core.domain.workout.RecordState
+import com.setive.core.domain.workout.Records
 import com.setive.core.domain.workout.StatMetric
+import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.change
 import com.setive.core.domain.workout.settings
 import com.setive.feature.exercise.ExerciseFormScreen
@@ -44,8 +48,12 @@ import com.setive.feature.history.RecordMenuSheet
 import com.setive.feature.history.RecordsView
 import com.setive.feature.routine.RoutineEditScreen
 import com.setive.feature.routine.RoutineMenuSheet
+import com.setive.feature.settings.BackupSheet
+import com.setive.feature.settings.BackupSheets
+import com.setive.feature.settings.BackupViewModel
+import com.setive.feature.settings.Document
 import com.setive.feature.workout.PhoneActions
-import com.setive.feature.workout.TimerPermissions
+import com.setive.core.domain.timer.TimerPermissions
 import com.setive.feature.workout.WorkoutSheets
 import com.setive.feature.workout.WorkoutViewModel
 import java.io.File
@@ -54,8 +62,10 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.ZoneId
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import org.json.JSONObject
+import org.robolectric.RuntimeEnvironment
 
 /** 프로토타입에서 실제 조작으로 만든 상태를 그대로 넣은 앱 */
 class PrototypeScene(private val name: String) {
@@ -68,6 +78,7 @@ class PrototypeScene(private val name: String) {
     val viewModel = WorkoutViewModel(store, timer, Messages(), clock, SavedStateHandle())
     val openItem = state.text("open").ifEmpty { null }
     private val format = BackupJson(library.exercises)
+    private val backups = BackupViewModel(RuntimeEnvironment.getApplication(), store, timer, format, viewModel.messages, clock)
     private val stack = state.getJSONArray("stack").objects()
     private val tab = listOf("home", "routines", "records", "settings").indexOf(state.optString("tab", "home"))
     private val routes = stack.map {
@@ -77,6 +88,8 @@ class PrototypeScene(private val name: String) {
             "myex" -> "my-exercises"
             "starter" -> "starter:" + it.getString("id")
             "record" -> (if (it.optBoolean("fresh")) "summary:" else "record:") + it.getString("id")
+            "plates" -> "plates:" + if (it.text("u") == "lb") WeightUnit.Lb.name else ""
+            "doc" -> "document:" + mapOf("help" to Document.Help, "privacy" to Document.Privacy, "terms" to Document.Terms).getValue(it.getString("k")).name
             else -> n
         }
     }
@@ -91,7 +104,10 @@ class PrototypeScene(private val name: String) {
         }
         timer.updateOptions { it.copy(windowHintSeen = !state.getBoolean("windowHint")) }
         openItem?.let(viewModel.session::open)
-        viewModel.permissions.value = TimerPermissions(notification = state.getBoolean("notification"), exactAlarm = state.getBoolean("alarm"))
+        viewModel.permissions.value = TimerPermissions(
+            state.getBoolean("notification"), canAskNotification = state.has("asked") && !state.getBoolean("asked"),
+            exactAlarm = state.getBoolean("alarm"), window = state.optBoolean("window", true),
+        )
         if (state.getBoolean("saveFailed")) {
             store.failing = true
             store.change { it }
@@ -113,6 +129,22 @@ class PrototypeScene(private val name: String) {
         )
     } ?: RecordsView()
 
+    /** 백업에 든 내용만 있으면 되는 창 */
+    private fun backupSheet() = when (name) {
+        "sheet-restore" -> ready.records.let {
+            BackupSheet.Restore(Backup(clock.millis() - 20 * 86_400_000L, Records(routines = it.routines.take(2), workouts = it.workouts.drop(20)), TimerOptions()))
+        }
+        "sheet-unreadable" -> BackupSheet.Unreadable
+        "sheet-wipe" -> BackupSheet.Wipe
+        else -> null
+    }
+
+    init {
+        val chosen = PrototypeData.options(records.getJSONObject("settings"))
+        timer.updateOptions { chosen.copy(windowHintSeen = it.windowHintSeen) }
+        backups.sheet.value = backupSheet()
+    }
+
     /** 커서와 굵은 테두리 없이 견주려고 입력을 마침 */
     var clearFocus: () -> Unit = {}
         private set
@@ -121,7 +153,7 @@ class PrototypeScene(private val name: String) {
     fun App() {
         val focus = LocalFocusManager.current
         clearFocus = { focus.clearFocus() }
-        if (draft == null) SetiveScreen(viewModel, store, library.starters, format, PhoneActions(), WindowInsets(0), WindowInsets(0), tab, routes, recordsView) else Edit(draft)
+        if (draft == null) SetiveScreen(viewModel, backups, store, library, format, PhoneActions(), {}, {}, "1.0.0", WindowInsets(0), WindowInsets(0), tab, routes, recordsView) else Edit(draft)
     }
 
     /** 고치던 내용. 저장하지 않은 값이므로 그 화면만 직접 엶 */
@@ -153,6 +185,7 @@ class PrototypeScene(private val name: String) {
     fun Sheet() = Screen(Modifier.fillMaxSize()) {
         val ready by store.state.collectAsStateWithLifecycle()
         WorkoutSheets(viewModel, ready as RecordState.Ready, PhoneActions())
+        BackupSheets(backups, ready as RecordState.Ready, {}, {})
         OtherSheets(ready as RecordState.Ready)
     }
 

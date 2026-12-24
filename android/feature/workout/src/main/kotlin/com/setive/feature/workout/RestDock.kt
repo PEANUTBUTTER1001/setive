@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -49,6 +50,7 @@ import com.setive.core.domain.timer.clockText
 import com.setive.core.domain.timer.durationText
 import com.setive.core.domain.timer.timerBlocks
 import com.setive.core.domain.workout.Workout
+import com.setive.core.domain.workout.error
 import com.setive.core.domain.workout.item
 import com.setive.core.domain.workout.next
 import kotlin.math.roundToInt

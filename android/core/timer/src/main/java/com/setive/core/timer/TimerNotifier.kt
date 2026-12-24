@@ -44,10 +44,23 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
      * 휴대폰 설정에서 낮추거나 끈 중요도는 새 채널에도 이어받음
      */
     fun setSignal(options: TimerOptions) {
-        val id = endChannel(options)
-        val old = system.notificationChannels.filter { it.id.startsWith(END) }
-        if (old.map { it.id } == listOf(id)) return
+        val name = endChannel(options)
+        val old = endChannels()
+        if (old.map { it.id.substringBefore(AGAIN) } == listOf(name)) return
         val importance = old.minOfOrNull { it.importance } ?: NotificationManager.IMPORTANCE_HIGH
+        // 지웠던 채널을 같은 이름으로 만들면 예전에 켜거나 끈 상태까지 되살아나고 앱이 바꿀 수 없음. 이어받을 값과 다르면 새 이름을 씀
+        val id = (0..MOST_AGAIN).map { if (it == 0) name else "$name$AGAIN$it" }.first { id ->
+            create(id, importance, options)
+            val fits = system.getNotificationChannel(id)?.importance == importance || id.endsWith("$AGAIN$MOST_AGAIN")
+            if (!fits) system.deleteNotificationChannel(id)
+            fits
+        }
+        old.filter { it.id != id }.forEach { system.deleteNotificationChannel(it.id) }
+    }
+
+    private fun endChannels() = system.notificationChannels.filter { it.id.startsWith(END) }
+
+    private fun create(id: String, importance: Int, options: TimerOptions) =
         system.createNotificationChannel(
             NotificationChannel(id, text(R.string.timer_channel_end), importance).apply {
                 description = text(R.string.timer_channel_end_desc)
@@ -56,8 +69,6 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
                 enableVibration(options.vibration)
             },
         )
-        old.filter { it.id != id }.forEach { system.deleteNotificationChannel(it.id) }
-    }
 
     private fun endChannel(options: TimerOptions) =
         END + (if (options.sound) "" else "_no_sound") + if (options.vibration) "" else "_no_vibration"
@@ -66,7 +77,11 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
     val isOn: Boolean
         get() = isAllowed && manager.getNotificationChannelCompat(ONGOING)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
 
-    private val isAllowed: Boolean
+    /** 알림 권한과 휴식 종료 알림 채널이 모두 켜져 있는지 */
+    val isEndOn: Boolean
+        get() = isAllowed && endChannels().none { it.importance == NotificationManager.IMPORTANCE_NONE }
+
+    val isAllowed: Boolean
         get() = manager.areNotificationsEnabled() && (
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -116,7 +131,7 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
         if (!isAllowed) return
         manager.notify(
             END_ID,
-            NotificationCompat.Builder(context, endChannel(options))
+            NotificationCompat.Builder(context, endChannels().firstOrNull()?.id ?: endChannel(options))
                 .setSmallIcon(R.drawable.timer_ic_timer)
                 .setContentTitle(text(R.string.timer_over))
                 .setContentText(timer.rest?.next ?: text(R.string.timer_name))
@@ -157,6 +172,8 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
     private companion object {
         const val ONGOING = "rest_ongoing"
         const val END = "rest_end"
+        const val AGAIN = "#"
+        const val MOST_AGAIN = 50
         const val ONGOING_ID = 1
         const val END_ID = 2
         const val PAUSED_TIMEOUT_MS = 24 * 60 * 60 * 1000L

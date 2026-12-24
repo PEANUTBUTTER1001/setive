@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.setive.core.domain.Messages
 import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerController
+import com.setive.core.domain.timer.TimerPermissions
 import com.setive.core.domain.workout.CheckResult
 import com.setive.core.domain.workout.GoalChange
 import com.setive.core.domain.workout.RecordState
@@ -20,6 +21,8 @@ import com.setive.core.domain.workout.mainCount
 import com.setive.core.domain.workout.next
 import com.setive.core.domain.workout.ready
 import com.setive.core.domain.workout.settings
+import com.setive.core.domain.workout.startFree
+import com.setive.core.domain.workout.startRoutine
 import com.setive.core.domain.workout.weightText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
@@ -83,15 +86,6 @@ sealed interface WorkoutEvent {
     data object OpenHome : WorkoutEvent
     data class Finished(val workoutId: String) : WorkoutEvent
 }
-
-/** 휴대폰 설정에서 허용된 기능 */
-data class TimerPermissions(
-    val notification: Boolean = true,
-    /** 알림 권한을 아직 물어보지 않음 */
-    val canAskNotification: Boolean = false,
-    val exactAlarm: Boolean = true,
-    val window: Boolean = true,
-)
 
 /** 화면이 휴대폰에 부탁하는 일 */
 class PhoneActions(

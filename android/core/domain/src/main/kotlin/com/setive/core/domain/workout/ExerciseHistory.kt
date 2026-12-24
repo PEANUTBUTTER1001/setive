@@ -11,6 +11,10 @@ import kotlin.math.floor
 fun historyOf(exerciseId: String, workouts: List<Workout>): List<Pair<Workout, WorkoutItem>> =
     workouts.mapNotNull { workout -> workout.items.firstOrNull { it.exerciseId == exerciseId }?.let { workout to it } }
 
+/** 이 종목으로 완료한 세트가 있는지. 진행 중인 운동도 포함 */
+fun Records.hasDone(exerciseId: String) =
+    historyOf(exerciseId, workouts).isNotEmpty() || active?.items.orEmpty().any { item -> item.exerciseId == exerciseId && item.sets.any { it.done } }
+
 /** 종목 상세의 나의 기록 한 칸 */
 data class TopRecord(val label: String, val number: String, val unit: String, val tone: Tone)
 

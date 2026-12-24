@@ -81,7 +81,19 @@ class SavedRecordsTest {
         assertFalse(before.saveFailed)
         val next = restart(app)
         assertEquals(before.records, next.settle().records)
+        assertEquals(before.exercises.all, next.settle().exercises.all)
         return next
+    }
+
+    /** 종목을 만들거나 고치거나 백업에서 복원하면 앱을 다시 켜지 않아도 목록에 나와야 함 */
+    @Test
+    fun savedExercisesShowUpWithoutARestart() {
+        val app = App().also { it.ready() }
+        val made = Exercise("cx1", "랜드마인 프레스", BodyPart.Shoulders, Equipment.Barbell, RecordType.Weight, custom = true)
+        listOf(listOf(made), listOf(made.copy(name = "랜드마인 로우", part = BodyPart.Back)), emptyList()).forEach { mine ->
+            assertTrue(runBlocking { app.store.commit { it.copy(customExercises = mine) } })
+            assertEquals(mine + library.exercises, app.settle().exercises.all)
+        }
     }
 
     @Test

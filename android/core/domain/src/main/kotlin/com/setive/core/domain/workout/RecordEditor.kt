@@ -56,9 +56,9 @@ class RecordEditor(private val store: RecordStore, private val messages: Message
 
     // 루틴
 
-    /** 고친 종목은 다음 운동에서 새 목표를 먼저 씀. 저장하지 못하면 false */
-    suspend fun saveRoutine(draft: Routine): Boolean {
-        val old = records.routines.firstOrNull { it.id == draft.id }
+    /** 고친 종목은 다음 운동에서 새 목표를 먼저 씀. [start]는 고치기 전의 내용. 저장하지 못하면 false */
+    suspend fun saveRoutine(draft: Routine, start: Routine? = null): Boolean {
+        val old = records.routines.firstOrNull { it.id == draft.id } ?: start
         val unit = store.settings.unit
         val now = clock()
         val routine = draft.copy(
@@ -67,9 +67,9 @@ class RecordEditor(private val store: RecordStore, private val messages: Message
                 val type = exercises[item.exerciseId].type
                 fun goals(sets: List<WorkoutSet>) = sets.map { it.kind to if (it.error(type) == null) it.normalized().text(type, unit) else it.reps }
                 val before = old?.items?.firstOrNull { it.id == item.id }
-                val changed = before == null || goals(before.sets) != goals(item.sets)
+                val changed = if (before == null) item.goalSetAt == 0L else goals(before.sets) != goals(item.sets)
                 item.copy(
-                    goalSetAt = if (changed && item.goalSetAt == (before?.goalSetAt ?: 0)) now else item.goalSetAt,
+                    goalSetAt = if (changed) now else item.goalSetAt,
                     sets = item.sets.map { it.goal(type) },
                 )
             },
@@ -130,7 +130,7 @@ class RecordEditor(private val store: RecordStore, private val messages: Message
             part = draft.part,
             equipment = draft.equipment,
             // 기록이 있는 종목의 기록 방식을 바꾸면 지난 값을 읽을 수 없음
-            type = old?.type?.takeIf { historyOf(key, records.workouts).isNotEmpty() } ?: draft.type,
+            type = old?.type?.takeIf { records.hasDone(key) } ?: draft.type,
             english = old?.english.orEmpty(),
             helpers = draft.helpers.filter { it != draft.part },
             aliases = draft.aliases.split(',').map { it.trim() }.filter { it.isNotEmpty() },

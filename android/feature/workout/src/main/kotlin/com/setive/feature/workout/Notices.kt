@@ -33,7 +33,13 @@ internal fun hasPhoneNotice(viewModel: WorkoutViewModel) = phoneHint(viewModel) 
 
 /** 휴식 시간을 제대로 알릴 수 없거나 작은 창을 쓸 수 있을 때의 안내. 한 번에 하나 */
 @Composable
-internal fun PhoneNotice(viewModel: WorkoutViewModel, phone: PhoneActions, modifier: Modifier = Modifier) {
+internal fun PhoneNotice(
+    viewModel: WorkoutViewModel,
+    phone: PhoneActions,
+    /** 설정 화면의 알림 묶음을 엶 */
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val permissions by viewModel.permissions.collectAsStateWithLifecycle()
     fun close(hint: Hint) = viewModel.closedHints.update { it + hint }
     fun window(on: Boolean) = viewModel.timer.updateOptions { it.copy(autoWindow = on, windowHintSeen = true) }
@@ -41,11 +47,11 @@ internal fun PhoneNotice(viewModel: WorkoutViewModel, phone: PhoneActions, modif
         PhoneHint.Notification -> Notice(
             "알림이 꺼져 있습니다", "다른 앱에서 남은 시간을 볼 수 없습니다.", "허용",
             { if (permissions.canAskNotification) viewModel.askNotification() else phone.openNotificationSettings() },
-            modifier, onClose = { close(Hint.Notification) },
+            modifier, onOpen = onSettings, onClose = { close(Hint.Notification) },
         )
         PhoneHint.Alarm -> Notice(
             "종료 알림이 늦을 수 있습니다", "정시 알림을 허용하면 제시간에 알립니다.", "허용",
-            phone.openAlarmSettings, modifier, onClose = { close(Hint.Alarm) },
+            phone.openAlarmSettings, modifier, onOpen = onSettings, onClose = { close(Hint.Alarm) },
         )
         PhoneHint.Window -> Notice(
             "작은 창으로도 볼 수 있습니다", "다른 앱 위에 남은 시간을 띄웁니다.", "켜기",
@@ -53,7 +59,7 @@ internal fun PhoneNotice(viewModel: WorkoutViewModel, phone: PhoneActions, modif
                 window(true)
                 viewModel.messages.show("다른 앱을 열면 작은 창이 열립니다")
             },
-            modifier, onClose = { window(false) },
+            modifier, onOpen = onSettings, onClose = { window(false) },
         )
         null -> Unit
     }

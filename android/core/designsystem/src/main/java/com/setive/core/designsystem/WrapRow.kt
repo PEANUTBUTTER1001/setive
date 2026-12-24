@@ -65,8 +65,8 @@ fun WrapRow(
             val shares = line.sumOf { ((it.first.parentData as? Growth)?.share ?: 0f).toDouble() }
             val placeables = line.map { (item, basis) ->
                 val share = (item.parentData as? Growth)?.share ?: 0f
-                if (share > 0 && left > 0) {
-                    item.measure(Constraints.fixedWidth(basis + (left * share / shares).toInt()))
+                if (share > 0 && constraints.hasBoundedWidth) {
+                    item.measure(Constraints.fixedWidth((basis + (left.coerceAtLeast(0) * share / shares).toInt()).coerceAtMost(max)))
                 } else {
                     item.measure(Constraints(maxWidth = if (constraints.hasBoundedWidth) minOf(basis, max) else basis))
                 }

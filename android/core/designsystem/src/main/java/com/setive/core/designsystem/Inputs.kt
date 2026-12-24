@@ -325,7 +325,8 @@ fun Segments(items: List<Segment>, selected: Int, onSelect: (Int) -> Unit, label
                     .alpha(if (item.enabled) 1f else 0.45f)
                     .pick(shape, on, item.enabled) { onSelect(i) }
                     .then(if (on) Modifier.background(colors.surface).border(1.border, colors.control, shape) else Modifier)
-                    .widthIn(min = if (tiny || small) 0.rem else 3.rem)
+                    // 폭을 다 쓰면 글의 길이에 남는 폭을 똑같이 더함
+                    .widthIn(min = if (tiny || small || full) 0.rem else 3.rem)
                     .heightIn(min = 2.25.rem)
                     .padding(1.fixed)
                     .padding(horizontal = if (small) 0.625.rem else if (tiny) 0.25.rem else 0.75.rem, vertical = 0.25.rem),

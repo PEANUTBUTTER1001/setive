@@ -17,8 +17,6 @@ class Messages {
         shown.value = Message(text, isBest, undo)
     }
 
-    fun notReady() = show("준비 중입니다")
-
     fun dismiss(message: Message? = null) {
         if (message == null || shown.value === message) shown.value = null
     }

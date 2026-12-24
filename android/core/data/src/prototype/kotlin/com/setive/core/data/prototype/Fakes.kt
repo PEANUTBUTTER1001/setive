@@ -6,6 +6,7 @@ import com.setive.core.domain.timer.TimerController
 import com.setive.core.domain.timer.TimerOptions
 import com.setive.core.domain.workout.Exercises
 import com.setive.core.domain.workout.Library
+import com.setive.core.domain.workout.LoadProblem
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.RecordStore
 import com.setive.core.domain.workout.Records
@@ -13,9 +14,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
 /** 메모리에만 두는 기록. [failing]이면 저장에 실패한 것처럼 동작 */
-class MemoryRecords(records: Records, private val library: Library) : RecordStore {
+class MemoryRecords(records: Records, private val library: Library, problem: LoadProblem? = null) : RecordStore {
     var failing = false
-    override val state = MutableStateFlow<RecordState>(ready(records))
+    override val state = MutableStateFlow<RecordState>(ready(records).copy(problem = problem))
 
     private fun ready(records: Records) = RecordState.Ready(records, Exercises(records.customExercises + library.exercises))
 
@@ -55,6 +56,7 @@ class MemoryTimer(private val clock: () -> Long) : TimerController {
     override fun dismissWindow() = Unit
     override fun allowWindow() = Unit
     override fun updateOptions(change: (TimerOptions) -> TimerOptions) = options.update(change)
+    override fun playSound() = Unit
     override fun setAppVisible(visible: Boolean) = Unit
     override fun refresh() = Unit
 }

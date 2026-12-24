@@ -10,7 +10,7 @@ android {
     defaultConfig {
         applicationId = "com.setive.app"
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "1.0.0"
     }
 
     testOptions.unitTests {
@@ -44,6 +44,7 @@ dependencies {
     implementation(project(":feature:routine"))
     implementation(project(":feature:exercise"))
     implementation(project(":feature:history"))
+    implementation(project(":feature:settings"))
     implementation(libs.androidx.core)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime.compose)

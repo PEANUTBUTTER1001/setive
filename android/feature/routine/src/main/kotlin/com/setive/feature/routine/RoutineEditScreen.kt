@@ -146,7 +146,7 @@ fun RoutineEditScreen(
         } else if (!saving) {
             saving = true
             scope.launch {
-                val saved = editor.saveRoutine(draft)
+                val saved = editor.saveRoutine(draft, original)
                 saving = false
                 if (saved) onSaved()
             }

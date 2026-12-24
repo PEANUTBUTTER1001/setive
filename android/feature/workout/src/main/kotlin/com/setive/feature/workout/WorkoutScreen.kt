@@ -109,6 +109,8 @@ fun WorkoutScreen(
     state: RecordState.Ready,
     workout: Workout,
     phone: PhoneActions,
+    /** 설정 화면의 알림 묶음을 엶 */
+    onSettings: () -> Unit,
     onBack: () -> Unit,
     onPickExercises: () -> Unit,
     onExercise: (String) -> Unit,
@@ -127,7 +129,7 @@ fun WorkoutScreen(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Gutter, end = Gutter, bottom = 1.5.rem)) {
             if (workout.note.isNotEmpty()) NoteText(workout.note, Modifier.padding(vertical = 0.25.rem)) { viewModel.sheet.value = WorkoutSheet.Note(null) }
             if (state.problem != null) Box(Modifier.padding(bottom = 0.5.rem)) { loadNotice(state.problem!!) }
-            PhoneNotice(viewModel, phone, Modifier.padding(bottom = 0.625.rem))
+            PhoneNotice(viewModel, phone, onSettings, Modifier.padding(bottom = 0.625.rem))
             val first = workout.note.isEmpty() && state.problem == null && !hasPhoneNotice(viewModel)
             workout.items.forEachIndexed { i, item ->
                 val exercise = state.exercises[item.exerciseId]

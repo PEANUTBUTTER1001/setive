@@ -71,7 +71,7 @@ import com.setive.core.domain.workout.RecordEditor
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.WorkoutSet
-import com.setive.core.domain.workout.historyOf
+import com.setive.core.domain.workout.hasDone
 import com.setive.core.domain.workout.parts
 import com.setive.core.domain.workout.problem
 import com.setive.core.domain.workout.settings
@@ -131,7 +131,7 @@ fun ExerciseFormScreen(
     val scope = rememberCoroutineScope()
     val unit = state.records.settings.unit
     val library = state.exercises.all
-    val locked = remember(id, state.records.workouts) { id != null && historyOf(id, state.records.workouts).isNotEmpty() }
+    val locked = remember(id, state.records) { id != null && state.records.hasDone(id) }
     val original by rememberSaveable(stateSaver = draftSaver) { mutableStateOf(start) }
     var draft by rememberSaveable(stateSaver = draftSaver) { mutableStateOf(start) }
     // 그림을 직접 고르기 전까지는 부위와 기구에 맞춰 자동으로 바뀜
