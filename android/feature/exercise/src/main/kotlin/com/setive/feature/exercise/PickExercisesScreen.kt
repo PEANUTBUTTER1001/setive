@@ -26,6 +26,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.getOrNull
 import com.setive.core.designsystem.ActionBar
 import com.setive.core.designsystem.ButtonKind
 import com.setive.core.designsystem.EmptyState
@@ -46,6 +47,7 @@ import com.setive.core.designsystem.border
 import com.setive.core.designsystem.figure.MotionFigure
 import com.setive.core.designsystem.figure.figure
 import com.setive.core.designsystem.fixed
+import com.setive.core.designsystem.outdent
 import com.setive.core.designsystem.press
 import com.setive.core.designsystem.rem
 import com.setive.core.designsystem.textStyle
@@ -53,19 +55,25 @@ import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.matches
+import com.setive.core.domain.workout.item
 import kotlinx.coroutines.flow.drop
 
-/** 운동에 추가할 종목을 여러 개 고르는 화면. 고른 순서대로 추가 */
+/** 종목을 찾는 화면. 고른 순서대로 추가하고, [onAdd]가 없으면 하나씩 살펴보기만 함 */
 @Composable
 fun PickExercisesScreen(
     exercises: List<Exercise>,
     onBack: () -> Unit,
-    onAdd: (List<String>) -> Unit,
-    onExercise: () -> Unit,
-    onNew: () -> Unit,
+    onAdd: ((List<String>) -> Unit)?,
+    onExercise: (String) -> Unit,
+    onNew: (BodyPart?, Equipment?, String) -> Unit,
+    /** 처음에 골라 둘 부위 */
+    startPart: BodyPart? = null,
+    /** 여기서 새 종목 만들기로 가서 방금 만든 종목 */
+    created: String? = null,
+    onCreatedUsed: () -> Unit = {},
 ) {
     var query by rememberSaveable { mutableStateOf("") }
-    var part by rememberSaveable { mutableStateOf<BodyPart?>(null) }
+    var part by rememberSaveable { mutableStateOf(startPart) }
     var equipment by rememberSaveable { mutableStateOf<Equipment?>(null) }
     var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val list = rememberLazyListState()
@@ -74,8 +82,14 @@ fun PickExercisesScreen(
     }
     // 조건을 바꾸면 처음부터 보여 줌
     LaunchedEffect(Unit) { snapshotFlow { Triple(query, part, equipment) }.drop(1).collect { list.scrollToItem(0) } }
+    LaunchedEffect(created) {
+        if (created == null) return@LaunchedEffect
+        onCreatedUsed()
+        if (onAdd != null) onAdd(picked + created) else query = ""
+    }
+    val new = { onNew(part, equipment, query) }
     Column(Modifier.fillMaxSize()) {
-        TopBar("종목 추가", onBack) { IconButton(SetiveIcon.Plus, "새 종목 만들기", onNew) }
+        TopBar(if (onAdd == null) "종목" else "종목 추가", onBack) { IconButton(SetiveIcon.Plus, "새 종목 만들기", new) }
         Column(Modifier.padding(horizontal = Gutter)) {
             SearchInput(query, { query = it }, "종목 이름, 영문, 줄임말")
             FilterChips(listOf("전체 부위") + BodyPart.entries.map { it.label }, part?.let { it.ordinal + 1 } ?: 0, { part = BodyPart.entries.getOrNull(it - 1) })
@@ -83,19 +97,25 @@ fun PickExercisesScreen(
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, PaddingValues(start = Gutter, end = Gutter, bottom = 1.5.rem)) {
             if (found.isEmpty()) {
-                item { NothingFound(query, onNew, onClear = { part = null; equipment = null }.takeIf { part != null || equipment != null }) }
+                item { NothingFound(query, new, onClear = { part = null; equipment = null }.takeIf { part != null || equipment != null }) }
             } else {
                 item { Txt("${found.size}개", textStyle(0.875), Modifier.padding(top = 0.5.rem), color = LocalColors.current.ink2) }
                 itemsIndexed(found, key = { _, it -> it.id }) { i, exercise ->
                     Column {
                         Line(edge = i == 0)
-                        ExerciseRow(exercise, exercise.id in picked, { picked = if (exercise.id in picked) picked - exercise.id else picked + exercise.id }, onExercise)
+                        val open = { onExercise(exercise.id) }
+                        if (onAdd == null) {
+                            ExerciseRow(exercise, open) { Icon(SetiveIcon.Right, LocalColors.current.ink, Modifier.outdent()) }
+                        } else {
+                            val on = exercise.id in picked
+                            PickRow(exercise, on, { picked = if (on) picked - exercise.id else picked + exercise.id }, open)
+                        }
                         if (i == found.lastIndex) Line(edge = true)
                     }
                 }
             }
         }
-        ActionBar {
+        if (onAdd != null) ActionBar {
             SetiveButton(if (picked.isEmpty()) "추가" else "${picked.size}개 추가", { onAdd(picked) }, Modifier.weight(1f), enabled = picked.isNotEmpty())
         }
     }
@@ -108,19 +128,21 @@ private fun Line(edge: Boolean) {
 }
 
 @Composable
-private fun ExerciseRow(exercise: Exercise, on: Boolean, onPick: () -> Unit, onInfo: () -> Unit) {
-    val colors = LocalColors.current
+private fun ExerciseRow(exercise: Exercise, onClick: () -> Unit, selected: Boolean? = null, trailing: @Composable () -> Unit) {
     val note = listOfNotNull(
         exercise.part.label,
         exercise.helpers.takeIf { it.isNotEmpty() }?.joinToString { it.label },
         exercise.equipment.label,
         "내 종목".takeIf { exercise.custom },
     ).joinToString(" · ")
-    PictureRow(
-        exercise.name, note, onPick,
-        picture = { FigureFrame { MotionFigure(exercise.figure()) } },
-        below = true,
-        selected = on,
+    PictureRow(exercise.name, note, onClick, picture = { FigureFrame { MotionFigure(exercise.figure()) } }, below = true, selected = selected, trailing = trailing)
+}
+
+@Composable
+private fun PickRow(exercise: Exercise, on: Boolean, onPick: () -> Unit, onInfo: () -> Unit) {
+    val colors = LocalColors.current
+    ExerciseRow(
+        exercise, onPick, on,
         trailing = {
             IconButton(SetiveIcon.Info, "${exercise.name} 자세히", onInfo)
             val shape = RoundedCornerShape(Radius.small.fixed)

@@ -1,11 +1,14 @@
 package com.setive.core.designsystem
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,14 +16,19 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
@@ -28,10 +36,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import kotlin.math.roundToInt
 
 /** 아이콘이나 글자의 끝을 다른 내용의 끝에 맞추려고 안쪽 여백만큼 밖으로 내보냄 */
 fun Modifier.outdent(end: Dp = 0.4375.rem, start: Dp = 0.rem): Modifier = layout { measurable, constraints ->
@@ -47,10 +59,78 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, note: String? = nu
     val title = @Composable { m: Modifier -> Txt(text, textStyle(weight = 700), m.semantics { heading() }) }
     if (note == null) {
         title(row)
+    } else if (LocalFit.current == Fit.Tiny) {
+        WrapRow(row, gap = 0.5.rem, spread = true, baseline = true) {
+            title(Modifier)
+            Txt(note, textStyle(0.875, 500), color = noteColor)
+        }
     } else {
         Row(row, horizontalArrangement = Arrangement.SpaceBetween) {
             title(Modifier.alignByBaseline())
             Txt(note, textStyle(0.875, 500), Modifier.alignByBaseline(), color = noteColor)
+        }
+    }
+}
+
+/** 오른쪽에 조작이 있는 묶음 제목 */
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier, action: @Composable () -> Unit) {
+    val row = modifier.fillMaxWidth().padding(top = 1.75.rem, bottom = 0.5.rem)
+    val title = @Composable { m: Modifier -> Txt(text, textStyle(weight = 700), m.semantics { heading() }) }
+    if (LocalFit.current == Fit.Tiny) {
+        WrapRow(row, gap = 0.5.rem, spread = true, baseline = true) {
+            title(Modifier)
+            action()
+        }
+    } else {
+        Layout(
+            {
+                title(Modifier)
+                action()
+            },
+            row,
+        ) { (name, control), constraints ->
+            val room = constraints.maxWidth - 0.5.rem.roundToPx()
+            val a = name.maxIntrinsicWidth(Constraints.Infinity)
+            val b = control.maxIntrinsicWidth(Constraints.Infinity)
+            // 한 줄에 들어가지 않으면 둘 다 제 폭에 비례해 줄임
+            val scale = minOf(1f, room / (a + b).toFloat())
+            val left = name.measure(Constraints(maxWidth = (a * scale).toInt()))
+            val right = control.measure(if (scale < 1) Constraints.fixedWidth((b * scale).toInt()) else Constraints(maxWidth = b))
+            val base = maxOf(left[FirstBaseline], right[FirstBaseline])
+            val leftTop = base - left[FirstBaseline]
+            val rightTop = base - right[FirstBaseline]
+            layout(constraints.maxWidth, maxOf(leftTop + left.height, rightTop + right.height)) {
+                left.placeRelative(0, leftTop)
+                right.placeRelative(constraints.maxWidth - right.width, rightTop)
+            }
+        }
+    }
+}
+
+/** 색 점과 그 뜻. 글이 길어 줄을 바꾸면 점도 글과 같은 비율로 줄어듦 */
+@Composable
+fun LegendItem(color: Color, text: String, modifier: Modifier = Modifier) {
+    val gap = 0.375.rem
+    val dot = 0.75.rem
+    Layout(
+        {
+            Spacer(Modifier.background(color, RoundedCornerShape(50)))
+            Txt(text, textStyle(0.8125), color = LocalColors.current.ink2)
+        },
+        modifier,
+    ) { (mark, label), constraints ->
+        val size = dot.roundToPx()
+        val wide = label.maxIntrinsicWidth(Constraints.Infinity)
+        val room = constraints.maxWidth - gap.roundToPx()
+        val scale = if (constraints.hasBoundedWidth) minOf(1f, room / (size + wide).toFloat()) else 1f
+        val markWidth = (size * scale).roundToInt()
+        val m = mark.measure(Constraints.fixed(markWidth, size))
+        val t = label.measure(Constraints(maxWidth = if (scale < 1) room - markWidth else wide))
+        val height = maxOf(size, t.height)
+        layout(markWidth + gap.roundToPx() + t.width, height) {
+            m.placeRelative(0, (height - size) / 2)
+            t.placeRelative(markWidth + gap.roundToPx(), (height - t.height) / 2)
         }
     }
 }
@@ -95,17 +175,27 @@ fun OptionRow(
     modifier: Modifier = Modifier,
     note: String? = null,
     value: String? = null,
+    valueColor: Color = LocalColors.current.ink2,
     leading: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    /** 목록 밖에 혼자 있을 때 위와 아래에 긋는 가는 선 */
+    framed: Boolean = false,
     trailing: @Composable () -> Unit = {},
 ) {
     val colors = LocalColors.current
+    val border = if (framed) 1.fixed else 0.dp
     Row(
         modifier
             .fillMaxWidth()
+            .drawBehind {
+                if (!framed) return@drawBehind
+                val line = Size(size.width, border.toPx())
+                drawRect(colors.line, size = line)
+                drawRect(colors.line, Offset(0f, size.height - line.height), line)
+            }
             .then(if (onClick != null) Modifier.press(RectangleShape, onClick = onClick) else Modifier)
             .heightIn(min = 3.5.rem)
-            .padding(vertical = 0.5.rem),
+            .padding(vertical = 0.5.rem + border),
         horizontalArrangement = Arrangement.spacedBy(0.75.rem),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -114,7 +204,15 @@ fun OptionRow(
             Txt(title, textStyle(1.0, 700, 1.35))
             if (note != null) Txt(note, textStyle(0.875, lineHeight = 1.35), color = colors.ink2)
         }
-        if (value != null) Txt(value, textStyle(), color = colors.ink2)
+        if (value != null) {
+            // 값이 길어도 제목과의 간격, 화살표 자리는 남김
+            val arrow = if (onClick != null) 0.75.rem * 2 + 1.375.rem - 0.4375.rem else 0.rem
+            val room = Modifier.layout { measurable, constraints ->
+                val text = measurable.measure(constraints.copy(maxWidth = (constraints.maxWidth - arrow.roundToPx()).coerceAtLeast(constraints.minWidth)))
+                layout(text.width, text.height) { text.place(0, 0) }
+            }
+            Txt(value, textStyle(), room, color = valueColor)
+        }
         trailing()
         if (onClick != null) Icon(SetiveIcon.Right, colors.ink, Modifier.outdent())
     }
@@ -181,6 +279,57 @@ fun PictureRow(
 /** [PictureRow]에 넣는 근육 지도의 폭 */
 val mapPictureWidth: Dp
     @Composable get() = if (LocalFit.current == Fit.Tiny) 2.5.rem else 4.rem
+
+/** 한 줄로 넘겨 보는 그림 목록. 화면 좌우 끝까지 이어짐 */
+@Composable
+fun PictureStrip(modifier: Modifier = Modifier, gap: Dp = 0.625.rem, content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier.bleed().fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = Gutter, vertical = 0.1875.rem),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        content = content,
+    )
+}
+
+/** [PictureStrip]에 넣는 동작 그림과 이름. [selected]가 있으면 하나를 고르는 목록 */
+@Composable
+fun PictureCard(name: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean? = null, note: AnnotatedString? = null, picture: @Composable () -> Unit) {
+    val colors = LocalColors.current
+    val shape = RoundedCornerShape(Radius.medium.fixed)
+    val on = selected == true
+    val act = if (selected == null) Modifier.press(shape, onClick = onClick) else Modifier.pick(shape, selected, onClick = onClick)
+    Column(modifier.width(5.25.rem).then(act)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(5.25.rem)
+                .clip(shape)
+                .background(colors.tile)
+                .then(if (on) Modifier.border(2.5.fixed, colors.cta, shape) else Modifier)
+                .padding(0.375.rem),
+            propagateMinConstraints = true,
+        ) { picture() }
+        Txt(name, textStyle(0.875, if (on) 800 else 700, 1.3), Modifier.padding(top = 0.375.rem).heightIn(min = 2.275.rem), color = if (on) colors.cta else colors.ink)
+        if (note != null) Txt(note, textStyle(0.8125, lineHeight = 1.35), Modifier.padding(top = 0.125.rem), color = colors.ink2)
+    }
+}
+
+/** 숫자 하나와 그 이름. [note]는 숫자 아래의 설명 */
+@Composable
+fun Stat(label: String, value: AnnotatedString, color: Color, modifier: Modifier = Modifier, note: AnnotatedString? = null) {
+    val ink2 = LocalColors.current.ink2
+    Column(modifier.semantics(mergeDescendants = true) { }) {
+        Txt(label, textStyle(0.8125), color = ink2)
+        Txt(value, textStyle(1.5, 700, 1.1, number = true), color = color)
+        if (note != null) Txt(note, textStyle(0.8125, 500, 1.3), Modifier.padding(top = 0.125.rem), color = ink2)
+    }
+}
+
+/** 숫자 뒤에 작게 붙는 단위 */
+fun AnnotatedString.Builder.small(text: String, weight: Int = 700) {
+    pushStyle(SpanStyle(fontSize = 0.875.remText, fontWeight = FontWeight(weight)))
+    append(text)
+    pop()
+}
 
 /** 작은 동작 그림의 바탕 */
 @Composable

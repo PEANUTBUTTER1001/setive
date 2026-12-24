@@ -3,7 +3,6 @@ package com.setive.core.domain.workout
 import com.setive.core.domain.Messages
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.RecordType
-import com.setive.core.domain.settings.SettingsStore
 import com.setive.core.domain.timer.RestLabel
 import com.setive.core.domain.timer.TimerController
 import com.setive.core.domain.timer.TimerStatus
@@ -28,7 +27,6 @@ enum class CheckResult {
 class WorkoutSession(
     private val store: RecordStore,
     private val timer: TimerController,
-    private val settings: SettingsStore,
     private val messages: Messages,
     private val clock: () -> Long,
 ) {
@@ -40,7 +38,7 @@ class WorkoutSession(
 
     private val active get() = store.ready?.records?.active
     private val exercises get() = store.ready?.exercises ?: Exercises(emptyList())
-    private val unit get() = settings.settings.value.unit
+    private val unit get() = store.settings.unit
     private val history get() = store.ready?.records?.workouts.orEmpty()
 
     // 시작과 종료
@@ -51,6 +49,13 @@ class WorkoutSession(
     }
 
     fun startFree() = begin(startFree(clock()))
+
+    /** 지난 운동과 같은 구성으로 새로 시작. 지난 기록은 그대로 둠 */
+    fun repeat(id: String) {
+        val records = store.ready?.records ?: return
+        val workout = records.workouts.firstOrNull { it.id == id } ?: return
+        begin(workout.again(records.routines, clock()))
+    }
 
     private fun begin(workout: Workout) {
         messages.dropUndo()
@@ -151,7 +156,7 @@ class WorkoutSession(
             if (current != null && (current.rest != null || current.status == TimerStatus.Over)) timer.end()
             return CheckResult.Done
         }
-        if (!settings.settings.value.autoRest) {
+        if (!store.settings.autoRest) {
             if (current?.status == TimerStatus.Over) timer.end() else relabelRest()
             return CheckResult.Done
         }
@@ -161,7 +166,7 @@ class WorkoutSession(
     }
 
     private fun announceBest(exercise: Exercise, workout: Workout, set: WorkoutSet) {
-        if (!settings.settings.value.announceBest || !set.isMain) return
+        if (!store.settings.announceBest || !set.isMain) return
         val hits = bestMoments(exercise, workout, history).filter { it.set.id == set.id }
         if (hits.isNotEmpty()) messages.show("신기록 · " + hits.joinToString { "${it.label} ${it.value(unit).plain()}" }, isBest = true)
     }
@@ -169,13 +174,7 @@ class WorkoutSession(
     /** 입력칸에 글자를 쓸 때마다 호출 */
     fun type(itemId: String, setId: String, field: SetField, text: String) {
         errors.value -= setId
-        editSet(itemId, setId) {
-            when (field) {
-                SetField.Weight -> it.copy(weight = text, unit = unit)
-                SetField.Reps -> it.copy(reps = text)
-                SetField.Seconds -> it.copy(seconds = text)
-            }
-        }
+        editSet(itemId, setId) { it.typed(field, text, unit) }
     }
 
     /** 지금 할 세트의 값을 한 칸씩 바꿈. 완료 직후에 바뀐 버튼을 잘못 누른 것은 무시 */
@@ -248,7 +247,8 @@ class WorkoutSession(
 
     // 휴식
 
-    fun restSec(item: WorkoutItem?) = item?.restSec ?: settings.settings.value.restSec
+    /** 이 운동에서 정한 시간, 종목의 기본값, 공통 기본값 순 */
+    fun restSec(item: WorkoutItem?) = item?.restSec ?: store.ready?.records?.defaultRest(item?.exerciseId) ?: store.settings.restSec
 
     /** 세트를 완료한 뒤의 휴식 */
     fun startRest(itemId: String, setId: String) {

@@ -3,7 +3,6 @@ package com.setive.core.data
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import com.setive.core.data.db.RecordFile
-import com.setive.core.data.prototype.FixedSettings
 import com.setive.core.data.prototype.MemoryTimer
 import com.setive.core.data.prototype.PrototypeData
 import com.setive.core.domain.Messages
@@ -11,7 +10,11 @@ import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.RecordType
+import com.setive.core.domain.settings.Settings
+import com.setive.core.domain.settings.TextSize
+import com.setive.core.domain.settings.ThemeChoice
 import com.setive.core.domain.workout.LoadProblem
+import com.setive.core.domain.workout.PlateSetup
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.Records
 import com.setive.core.domain.workout.SetField
@@ -54,7 +57,7 @@ class SavedRecordsTest {
         val store = SavedRecords(file, library, io)
         val timer = MemoryTimer { clock }
         val messages = Messages()
-        val session = WorkoutSession(store, timer, FixedSettings(), messages) { clock }
+        val session = WorkoutSession(store, timer, messages) { clock }
 
         fun ready() = runBlocking {
             store.state.first { it is RecordState.Ready }
@@ -316,6 +319,136 @@ class SavedRecordsTest {
     }
 
     private fun kept() = File(context.noBackupFilesDir, "damaged").walk().filter { it.name == RecordFile.NAME }.toList()
+
+    @Test
+    fun settingsAndRestSurviveARestart() {
+        var app = App().also { it.ready() }
+        app.store.change {
+            it.copy(
+                settings = Settings(
+                    WeightUnit.Lb, 75, autoRest = false, announceBest = false, theme = ThemeChoice.Dark, textSize = TextSize.Large,
+                    plates = Settings().plates + (WeightUnit.Kg to PlateSetup(15.0, 12.5, listOf(20.0, 1.25))),
+                ),
+                restByExercise = mapOf("e0" to 150, "e3" to 60),
+                lastBackupAt = 5,
+            )
+        }
+        app = same(app)
+        app.store.change { it.copy(settings = it.settings.copy(plates = Settings().plates + (WeightUnit.Lb to PlateSetup(45.0, null, emptyList()))), restByExercise = it.restByExercise - "e0") }
+        app = same(app)
+        assertEquals(mapOf("e3" to 60), app.settle().records.restByExercise)
+        app.store.change { it.copy(settings = Settings(), restByExercise = emptyMap(), lastBackupAt = null) }
+        same(app)
+    }
+
+    /** 4단계 앱이 만든 파일을 새 앱에서 엶 */
+    @Test
+    fun firstVersionFileIsUpgraded() {
+        val seed = seed()
+        firstVersion(seed)
+        val old = database.readBytes()
+        var app = App().also { it.ready() }
+        assertNull(app.settle().problem)
+        assertEquals(seed, app.settle().records)
+        assertTrue(old.contentEquals(beforeUpgrade().readBytes()))
+        app.store.change { it.copy(restByExercise = mapOf("e0" to 200)) }
+        app = same(app)
+        // 이미 바꾼 파일은 다시 복사하지 않음
+        assertTrue(old.contentEquals(beforeUpgrade().readBytes()))
+    }
+
+    @Test
+    fun upgradeWaitsUntilTheOldFileCanBeKept() {
+        val seed = seed()
+        firstVersion(seed)
+        val old = database.readBytes()
+        // 보관할 폴더 자리를 파일이 막고 있으면 공간이 부족할 때처럼 복사에 실패함
+        val folder = beforeUpgrade().parentFile!!
+        folder.writeText("")
+        val app = App().also { it.ready() }
+        assertEquals(LoadProblem.Unavailable, app.settle().problem)
+        assertTrue(old.contentEquals(database.readBytes()))
+        folder.delete()
+        assertTrue(runBlocking { app.store.retryLoad() })
+        assertEquals(seed, app.settle().records)
+        same(app)
+    }
+
+    @Test
+    fun wipeRemovesRecordsAndEveryKeptFile() {
+        firstVersion(seed())
+        var app = App().also { it.ready() }
+        app.kill()
+        checkpoint()
+        database.writeBytes(ByteArray(8192) { 7 })
+        app = App().also { it.ready() }
+        assertEquals(LoadProblem.Damaged, app.settle().problem)
+        app.store.change { seed().copy(settings = Settings(WeightUnit.Lb)) }
+        app.settle()
+        // 지우지 못하면 모두 그대로
+        runBlocking { withContext(app.io) { app.sql("CREATE TRIGGER stop BEFORE DELETE ON workout BEGIN SELECT RAISE(ABORT, 'x'); END") } }
+        assertFalse(runBlocking { app.store.wipe() })
+        assertEquals(seed().workouts, app.settle().records.workouts)
+        assertEquals(1, kept().size)
+        runBlocking { withContext(app.io) { app.sql("DROP TRIGGER stop") } }
+        assertTrue(runBlocking { app.store.wipe() })
+        assertNull(app.settle().problem)
+        app = same(app)
+        assertEquals(Records(), app.settle().records)
+        assertEquals(0, kept().size)
+        assertFalse(beforeUpgrade().exists())
+    }
+
+    /** 복원 도중 저장하지 못하거나 앱이 꺼져도 지금 기록이 남음 */
+    @Test
+    fun failedRestoreKeepsTheCurrentRecords() {
+        val app = App().also { it.ready() }
+        val mine = Records(settings = Settings(restSec = 45), workouts = seed().workouts.take(1))
+        app.store.change { mine }
+        app.settle()
+        fill(app)
+        assertFalse(runBlocking { app.store.commit { seed() } })
+        assertEquals(mine, app.settle().records)
+        val reread = RecordFile(context)
+        assertEquals(mine, reread.dao.read())
+        reread.close()
+        release(app)
+        assertTrue(runBlocking { app.store.commit { seed() } })
+        same(app)
+    }
+
+    private fun beforeUpgrade() = File(context.noBackupFilesDir, "before-2/${RecordFile.NAME}")
+
+    /** 저장소에 남겨 둔 버전 1의 형식으로 만든 파일 */
+    private fun firstVersion(records: Records) {
+        val app = App().also { it.ready() }
+        app.store.change { records }
+        app.settle()
+        app.kill()
+        checkpoint()
+        val schema = JSONObject(File("schemas/com.setive.core.data.db.RecordDatabase/1.json").readText()).getJSONObject("database")
+        val made = File(database.path + ".v1")
+        SQLiteDatabase.openOrCreateDatabase(made, null).use { db ->
+            db.execSQL("ATTACH DATABASE '${database.path}' AS new")
+            val tables = schema.getJSONArray("entities")
+            for (i in 0 until tables.length()) {
+                val table = tables.getJSONObject(i)
+                val name = table.getString("tableName")
+                val fields = table.getJSONArray("fields").let { f -> List(f.length()) { "`" + f.getJSONObject(it).getString("columnName") + "`" } }.joinToString()
+                db.execSQL(table.getString("createSql").replace("\${TABLE_NAME}", name))
+                val indices = table.optJSONArray("indices")
+                for (n in 0 until (indices?.length() ?: 0)) db.execSQL(indices!!.getJSONObject(n).getString("createSql").replace("\${TABLE_NAME}", name))
+                db.execSQL("INSERT INTO `$name` ($fields) SELECT $fields FROM new.`$name`")
+            }
+            val setup = schema.getJSONArray("setupQueries")
+            for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
+            db.execSQL("DETACH DATABASE new")
+            db.version = 1
+        }
+        database.delete()
+        assertTrue(made.renameTo(database))
+        listOf("-wal", "-shm", "-journal").forEach { File(made.path + it).delete() }
+    }
 
     /** 따로 쌓이는 변경 파일을 본 파일에 합침 */
     private fun checkpoint() {

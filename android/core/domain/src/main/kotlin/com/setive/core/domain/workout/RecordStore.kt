@@ -1,6 +1,7 @@
 package com.setive.core.domain.workout
 
 import com.setive.core.domain.exercise.Exercise
+import com.setive.core.domain.settings.Settings
 import kotlinx.coroutines.flow.StateFlow
 
 /** 앱에 들어 있는 종목과 기본 루틴 */
@@ -13,7 +14,15 @@ data class Records(
     val workouts: List<Workout> = emptyList(),
     val active: Workout? = null,
     val customExercises: List<Exercise> = emptyList(),
+    val settings: Settings = Settings(),
+    /** 종목마다 따로 정한 기본 휴식(초) */
+    val restByExercise: Map<String, Int> = emptyMap(),
+    /** 마지막으로 백업 파일을 저장한 시각 */
+    val lastBackupAt: Long? = null,
 ) {
+    /** 루틴이나 운동에서 따로 정하지 않았을 때의 휴식 */
+    fun defaultRest(exerciseId: String?) = restByExercise[exerciseId] ?: settings.restSec
+
     /** 읽지 못하던 기록을 되찾았을 때 그 사이에 쌓인 기록과 합침. 진행 중인 운동이 둘이면 되찾은 쪽을 끝낸 것으로 처리 */
     fun mergedWith(found: Records): Records {
         val left = found.active?.takeIf { active != null && it.anyDone }?.let { it.finished(it.lastDoneAt ?: it.startAt) }
@@ -22,6 +31,10 @@ data class Records(
             workouts = (workouts + listOfNotNull(left) + found.workouts).distinctBy { it.id }.recentFirst(),
             active = active ?: found.active,
             customExercises = (customExercises + found.customExercises).distinctBy { it.id },
+            // 그 사이에 설정을 고치지 않았으면 되찾은 설정을 씀
+            settings = if (settings == Settings()) found.settings else settings,
+            restByExercise = found.restByExercise + restByExercise,
+            lastBackupAt = listOfNotNull(lastBackupAt, found.lastBackupAt).maxOrNull(),
         )
     }
 }
@@ -67,6 +80,12 @@ interface RecordStore {
 
     /** 손상 안내를 닫음. 보관한 파일은 남겨 둠 */
     fun closeProblem()
+
+    /** 기록과 설정, 따로 보관한 파일까지 모두 지움. 실패하면 false이고 기록은 그대로 있음 */
+    suspend fun wipe(): Boolean
 }
 
 val RecordStore.ready get() = state.value as? RecordState.Ready
+val RecordStore.settings get() = ready?.records?.settings ?: Settings()
+
+fun RecordStore.changeSettings(block: (Settings) -> Settings) = change { it.copy(settings = block(it.settings)) }

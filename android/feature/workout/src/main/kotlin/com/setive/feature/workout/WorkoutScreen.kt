@@ -37,12 +37,14 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.setive.core.designsystem.AddButton
 import com.setive.core.designsystem.ButtonKind
 import com.setive.core.designsystem.FigureFrame
 import com.setive.core.designsystem.FilterChips
@@ -88,12 +90,17 @@ import com.setive.core.domain.workout.dayOf
 import com.setive.core.domain.workout.doneCount
 import com.setive.core.domain.workout.error
 import com.setive.core.domain.workout.frequentExercises
+import com.setive.core.domain.workout.item
+import com.setive.core.domain.workout.label
 import com.setive.core.domain.workout.lastTime
 import com.setive.core.domain.workout.lead
 import com.setive.core.domain.workout.mainCount
 import com.setive.core.domain.workout.next
 import com.setive.core.domain.workout.parts
+import com.setive.core.domain.workout.problem
+import com.setive.core.domain.workout.settings
 import java.time.LocalDate
+import kotlinx.coroutines.flow.map
 
 /** 운동 진행 화면 */
 @Composable
@@ -104,6 +111,7 @@ fun WorkoutScreen(
     phone: PhoneActions,
     onBack: () -> Unit,
     onPickExercises: () -> Unit,
+    onExercise: (String) -> Unit,
     /** 저장에 실패했을 때의 안내 자리 */
     saveNotice: @Composable () -> Unit,
     loadNotice: @Composable (LoadProblem) -> Unit,
@@ -124,17 +132,14 @@ fun WorkoutScreen(
             workout.items.forEachIndexed { i, item ->
                 val exercise = state.exercises[item.exerciseId]
                 if (item.id == open) {
-                    OpenItem(viewModel, state, item, exercise, settings.unit, today, workout.items.size > 1, if (next?.item?.id == item.id) next.set.id else null)
+                    OpenItem(viewModel, state, item, exercise, settings.unit, today, workout.items.size > 1, if (next?.item?.id == item.id) next.set.id else null) { onExercise(exercise.id) }
                 } else {
                     if (i > 0 && workout.items[i - 1].id != open || i == 0 && !first) Line()
                     ClosedItem(item, exercise, settings.unit) { viewModel.session.open(item.id) }
                 }
             }
             if (workout.routineId != null) {
-                SetiveButton(
-                    "종목 추가", onPickExercises, Modifier.padding(top = 0.25.rem).outdent(end = 0.rem, start = 0.25.rem), ButtonKind.Text,
-                    icon = SetiveIcon.Plus, padding = PaddingValues(start = 0.25.rem, end = 0.625.rem, top = 0.5.rem, bottom = 0.5.rem),
-                )
+                AddButton("종목 추가", onPickExercises)
             } else {
                 QuickPick(viewModel, state, settings.unit, today, onPickExercises)
             }
@@ -266,6 +271,7 @@ private fun OpenItem(
     today: LocalDate,
     follow: Boolean,
     turn: String?,
+    onExercise: () -> Unit,
 ) {
     val colors = LocalColors.current
     val fit = LocalFit.current
@@ -286,7 +292,7 @@ private fun OpenItem(
                 Modifier
                     .padding(end = 0.5.rem)
                     .size(if (fit == Fit.Tiny) 3.rem else 5.5.rem)
-                    .press(RoundedCornerShape(Radius.medium.fixed)) { viewModel.messages.notReady() }
+                    .press(RoundedCornerShape(Radius.medium.fixed), onClick = onExercise)
                     .background(colors.tile)
                     .semantics { contentDescription = "${exercise.name} 동작 보기" }
                     .padding(0.375.rem),
@@ -304,7 +310,7 @@ private fun OpenItem(
         WrapRow(Modifier.fillMaxWidth(), gap = 1.rem, lineGap = 0.rem) {
             LinkButton("휴식 ${durationText(viewModel.session.restSec(item))}", SetiveIcon.Timer, colors.sun) { viewModel.sheet.value = WorkoutSheet.RestTime(item.id) }
             if (exercise.usesPlates) LinkButton("원판", SetiveIcon.Plate) { viewModel.openPlates(item.id) }
-            LinkButton("지난 기록") { viewModel.messages.notReady() }
+            LinkButton("지난 기록", onClick = onExercise)
             if (item.newGoal) {
                 Box(Modifier.background(colors.selected, RoundedCornerShape(Radius.small.fixed)).padding(horizontal = 0.5.rem, vertical = 0.125.rem)) {
                     Txt("새 목표 적용", textStyle(0.8125, 700))
@@ -313,10 +319,7 @@ private fun OpenItem(
         }
         if (item.note.isNotEmpty()) NoteText(item.note, Modifier.padding(top = 0.25.rem)) { viewModel.sheet.value = WorkoutSheet.Note(item.id) }
         SetTable(viewModel, item, exercise, unit, last?.sets, last?.let { agoText(dayOf(it.workout.startAt), today) }, turn)
-        SetiveButton(
-            "세트 추가", { viewModel.session.addSet(item.id) }, Modifier.padding(top = 0.25.rem).outdent(end = 0.rem, start = 0.25.rem), ButtonKind.Text,
-            icon = SetiveIcon.Plus, padding = PaddingValues(start = 0.25.rem, end = 0.625.rem, top = 0.5.rem, bottom = 0.5.rem),
-        )
+        AddButton("세트 추가", { viewModel.session.addSet(item.id) })
     }
 }
 

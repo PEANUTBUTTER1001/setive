@@ -47,7 +47,7 @@ internal fun elapsedText(startAt: Long, clock: Clock): String {
 
 /** 오늘. 앱을 열어 둔 채 날이 바뀌면 돌아왔을 때 다시 계산 */
 @Composable
-internal fun rememberToday(clock: Clock): LocalDate {
+fun rememberToday(clock: Clock): LocalDate {
     var today by remember { mutableStateOf(dayOf(clock.millis())) }
     LifecycleResumeEffect(Unit) {
         today = dayOf(clock.millis())

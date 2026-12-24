@@ -17,7 +17,8 @@ private val RecordType.bestMetrics
         RecordType.Time -> listOf(Metric.TopTime)
     }
 
-private val RecordType.trendMetrics
+/** 변화를 보여 줄 지표 */
+val RecordType.trendMetrics
     get() = if (this == RecordType.Weight) listOf(Metric.TopWeight, Metric.Volume) else bestMetrics
 
 fun Metric.label(type: RecordType) = when (this) {
@@ -59,7 +60,7 @@ private fun Metric.tops(set: WorkoutSet, best: WorkoutSet) =
     if (this == Metric.AssistedReps) set.count > best.count || (set.count == best.count && set.kg < best.kg) else value(set) > value(best)
 
 /** 완료 시각이 모두 있으면 완료한 순서, 없으면 적힌 순서 */
-private fun Workout.mainSets(exerciseId: String): List<WorkoutSet> {
+internal fun Workout.mainSets(exerciseId: String): List<WorkoutSet> {
     val sets = items.filter { it.exerciseId == exerciseId }.flatMap { it.sets }.filter { it.isMain && it.done }
     return if (sets.all { it.doneAt != null }) sets.sortedBy { it.doneAt } else sets
 }
@@ -100,7 +101,7 @@ fun bestsOf(workout: Workout, history: List<Workout>, exercises: Exercises): Lis
 /** 운동 하나의 지표 값. 최고값은 본 세트만, 볼륨은 드롭까지 */
 data class TrendValue(val value: Double, val assisted: Double? = null)
 
-private fun Metric.trend(sets: List<WorkoutSet>, unit: WeightUnit): TrendValue? {
+internal fun Metric.trend(sets: List<WorkoutSet>, unit: WeightUnit): TrendValue? {
     val done = sets.filter { it.done }
     val mains = done.filter { it.isMain }.ifEmpty { return null }
     if (this == Metric.Volume) {
@@ -130,23 +131,23 @@ data class Gain(val exercise: Exercise, val metric: Metric, val before: TrendVal
         return listOf(TextPart("${exercise.name} $label${subject(label)} "), TextPart(amount, Tone.Done), TextPart(" 늘었습니다"))
     }
 
-    fun beforeText(unit: WeightUnit) = text(before, unit)
-    fun nowText(unit: WeightUnit) = TextPart(
-        text(now, unit),
-        when (metric) {
-            Metric.TopReps, Metric.AssistedReps -> Tone.Reps
-            Metric.TopTime -> Tone.Time
-            else -> Tone.Weight
-        },
-    )
+    fun beforeText(unit: WeightUnit) = metric.text(before, exercise.type, unit)
+    fun nowText(unit: WeightUnit) = TextPart(metric.text(now, exercise.type, unit), metric.tone)
+}
 
-    private fun text(at: TrendValue, unit: WeightUnit) = when (metric) {
-        Metric.TopWeight -> (if (exercise.type == RecordType.AddedWeight) "+" else "") + trimmed(at.value) + unit.label
-        Metric.SetVolume, Metric.Volume -> grouped(at.value.toLong()) + unit.label
-        Metric.TopTime -> durationText(at.value.toInt())
-        Metric.TopReps -> trimmed(at.value) + "회"
-        Metric.AssistedReps -> trimmed(at.value) + "회 (보조 ${trimmed(at.assisted ?: 0.0)}${unit.label})"
-    }
+val Metric.tone get() = when (this) {
+    Metric.TopReps, Metric.AssistedReps -> Tone.Reps
+    Metric.TopTime -> Tone.Time
+    else -> Tone.Weight
+}
+
+/** 67.5kg, +10kg, 3,000kg, 15회 (보조 20kg), 2분 */
+fun Metric.text(at: TrendValue, type: RecordType, unit: WeightUnit) = when (this) {
+    Metric.TopWeight -> (if (type == RecordType.AddedWeight) "+" else "") + trimmed(at.value) + unit.label
+    Metric.SetVolume, Metric.Volume -> grouped(at.value.toLong()) + unit.label
+    Metric.TopTime -> durationText(at.value.toInt())
+    Metric.TopReps -> trimmed(at.value) + "회"
+    Metric.AssistedReps -> trimmed(at.value) + "회 (보조 ${trimmed(at.assisted ?: 0.0)}${unit.label})"
 }
 
 private fun withCommas(number: String) = number.substringBefore('.').toLong().let(::grouped) + number.dropWhile { it != '.' }
@@ -177,7 +178,7 @@ fun gainsOf(workout: Workout, history: List<Workout>, exercises: Exercises, unit
     return (first + (gains - first.toSet())).take(3)
 }
 
-private fun Workout.setsOf(exerciseId: String) = items.filter { it.exerciseId == exerciseId }.flatMap { it.sets }
+internal fun Workout.setsOf(exerciseId: String) = items.filter { it.exerciseId == exerciseId }.flatMap { it.sets }
 
 /** 직전 같은 종목 기록 */
 fun previousSets(workout: Workout, exerciseId: String, history: List<Workout>): List<WorkoutSet>? =

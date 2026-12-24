@@ -54,6 +54,15 @@ fun startRoutine(routine: Routine, workouts: List<Workout>, exercises: Exercises
 
 fun startFree(now: Long) = Workout(newId(), "자유 운동", now)
 
+/** 같은 종목과 값으로 새로 시작할 운동. 지운 루틴과는 연결하지 않음 */
+fun Workout.again(routines: List<Routine>, now: Long) = Workout(
+    newId(), name, now,
+    routineId = routineId?.takeIf { id -> routines.any { it.id == id } },
+    items = items.map { item ->
+        WorkoutItem(newId(), item.exerciseId, item.sets.map { it.copy(id = newId(), done = false, doneAt = null) }, item.restSec)
+    },
+)
+
 /** 가장 오래 쉰 루틴부터. 한 번도 하지 않은 루틴이 맨 앞 */
 data class RoutineTurn(val routine: Routine, val last: Workout?)
 

@@ -20,6 +20,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.setive.core.designsystem.SetiveTheme
+import com.setive.core.domain.RecordFormat
 import com.setive.core.domain.timer.TimerController
 import com.setive.core.domain.timer.TimerStatus
 import com.setive.core.domain.workout.Library
@@ -40,6 +41,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var access: TimerAccess
     @Inject lateinit var store: RecordStore
     @Inject lateinit var library: Library
+    @Inject lateinit var format: RecordFormat
 
     private val workouts: WorkoutViewModel by viewModels()
     private var inWindow by mutableStateOf(false)
@@ -78,7 +80,7 @@ class MainActivity : ComponentActivity() {
                     val timer by controller.timer.collectAsStateWithLifecycle()
                     SmallWindow(timer, controller::now)
                 } else {
-                    saved.SaveableStateProvider("app") { SetiveScreen(workouts, store, library.starters, phone) }
+                    saved.SaveableStateProvider("app") { SetiveScreen(workouts, store, library.starters, format, phone) }
                 }
             }
         }

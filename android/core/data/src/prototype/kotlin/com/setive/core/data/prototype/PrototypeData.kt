@@ -1,9 +1,16 @@
 package com.setive.core.data.prototype
 
+import com.setive.core.data.prototype.PrototypeData.objects
+import com.setive.core.data.prototype.PrototypeData.strings
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.RecordType
+import com.setive.core.domain.settings.Settings
+import com.setive.core.domain.settings.TextSize
+import com.setive.core.domain.settings.ThemeChoice
+import com.setive.core.domain.timer.TimerOptions
+import com.setive.core.domain.workout.PlateSetup
 import com.setive.core.domain.workout.Records
 import com.setive.core.domain.workout.Routine
 import com.setive.core.domain.workout.RoutineItem
@@ -12,6 +19,7 @@ import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.Workout
 import com.setive.core.domain.workout.WorkoutItem
 import com.setive.core.domain.workout.WorkoutSet
+import com.setive.core.domain.workout.text
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -30,6 +38,30 @@ object PrototypeData {
         workouts = o.getJSONArray("workouts").objects().map { workout(it, recorded = true) },
         active = o.optJSONObject("active")?.let { workout(it, recorded = false) },
         customExercises = o.optJSONArray("exercises")?.objects().orEmpty().map(::exercise),
+        settings = o.optJSONObject("settings")?.let(::settings) ?: Settings(),
+        restByExercise = o.optJSONObject("exRest")?.let { rest -> rest.keys().asSequence().filter { !rest.isNull(it) }.associateWith(rest::getInt) }.orEmpty(),
+        lastBackupAt = if (o.isNull("lastBackup")) null else o.getLong("lastBackup"),
+    )
+
+    private fun settings(o: JSONObject): Settings {
+        fun plates(unit: String) = o.getJSONObject("plate").getJSONObject(unit).let {
+            val owned = it.getJSONArray("own")
+            PlateSetup(it.getDouble("bar"), if (it.isNull("smith")) null else it.getDouble("smith"), List(owned.length(), owned::getDouble))
+        }
+        return Settings(
+            unit = if (o.getString("unit") == "lb") WeightUnit.Lb else WeightUnit.Kg,
+            restSec = o.getInt("rest"),
+            autoRest = o.getBoolean("auto"),
+            announceBest = o.getBoolean("pr"),
+            plates = mapOf(WeightUnit.Kg to plates("kg"), WeightUnit.Lb to plates("lb")),
+            theme = mapOf("sys" to ThemeChoice.System, "light" to ThemeChoice.Light, "dark" to ThemeChoice.Dark).getValue(o.getString("theme")),
+            textSize = TextSize.entries[o.getInt("text")],
+        )
+    }
+
+    /** 타이머가 따로 보관하는 설정 */
+    fun options(o: JSONObject) = TimerOptions(
+        autoWindow = o.getBoolean("pip"), windowHintSeen = o.getBoolean("pipHint"), sound = o.getBoolean("sound"), vibration = o.getBoolean("vib"),
     )
 
     fun exercise(o: JSONObject) = Exercise(
@@ -41,7 +73,7 @@ object PrototypeData {
         equipment = Equipment.entries.first { it.label == o.getString("eq") },
         type = types.getValue(o.getString("type")),
         aliases = o.getJSONArray("alias").strings(),
-        motion = o.optString("motion").ifEmpty { "stand" },
+        motion = o.optString("motion").ifEmpty { o.optString("fig") }.ifEmpty { "stand" },
         custom = o.optBoolean("custom"),
         archived = o.optBoolean("archived"),
     )

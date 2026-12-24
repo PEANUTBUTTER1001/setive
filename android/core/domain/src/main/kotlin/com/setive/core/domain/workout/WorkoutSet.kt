@@ -64,6 +64,13 @@ fun WorkoutSet.weightInput(display: WeightUnit): String = if (unit == display) w
 
 enum class SetField { Weight, Reps, Seconds }
 
+/** 입력칸에 쓴 글자를 넣음. 중량은 화면에 보이는 단위로 적은 값 */
+fun WorkoutSet.typed(field: SetField, text: String, display: WeightUnit) = when (field) {
+    SetField.Weight -> copy(weight = text, unit = display)
+    SetField.Reps -> copy(reps = text)
+    SetField.Seconds -> copy(seconds = text)
+}
+
 data class SetError(val field: SetField, val message: String)
 
 /** 완료할 수 없는 이유. 문제가 없으면 null */

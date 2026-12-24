@@ -3,3 +3,7 @@ plugins {
 }
 
 android { namespace = "com.setive.feature.history" }
+
+dependencies {
+    implementation(libs.androidx.activity.compose)
+}

@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.setive.core.designsystem.BottomSheet
 import com.setive.core.designsystem.ButtonKind
+import com.setive.core.designsystem.FieldLabel
 import com.setive.core.designsystem.Fit
 import com.setive.core.designsystem.Icon
 import com.setive.core.designsystem.LocalColors
@@ -53,7 +55,6 @@ import com.setive.core.designsystem.colored
 import com.setive.core.designsystem.fixed
 import com.setive.core.designsystem.press
 import com.setive.core.designsystem.rem
-import com.setive.core.designsystem.remText
 import com.setive.core.designsystem.textStyle
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.workout.PlateLoad
@@ -61,8 +62,10 @@ import com.setive.core.domain.workout.PlateSetup
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.item
+import com.setive.core.domain.workout.label
 import com.setive.core.domain.workout.loadPlates
 import com.setive.core.domain.workout.plates
+import com.setive.core.domain.workout.settings
 import com.setive.core.domain.workout.slots
 import com.setive.core.domain.workout.trimmed
 import com.setive.core.domain.workout.weightText
@@ -71,7 +74,7 @@ import kotlin.math.roundToInt
 
 /** 원판 계산 */
 @Composable
-internal fun PlateSheet(viewModel: WorkoutViewModel, state: RecordState.Ready, sheet: WorkoutSheet.Plates, close: () -> Unit) {
+internal fun PlateSheet(viewModel: WorkoutViewModel, state: RecordState.Ready, sheet: WorkoutSheet.Plates, close: () -> Unit, onSettings: () -> Unit) {
     val colors = LocalColors.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val unit = settings.unit
@@ -92,11 +95,7 @@ internal fun PlateSheet(viewModel: WorkoutViewModel, state: RecordState.Ready, s
 
     BottomSheet("원판 계산", close, body = "${exercise.name} ${item.sets.slots()[index].name}") {
         if (exercise.equipment == Equipment.Smith) {
-            val label = buildAnnotatedString {
-                append("스미스 봉 무게 ")
-                withStyle(SpanStyle(color = colors.ink2, fontSize = 0.7292.remText)) { append("기구에 적힌 무게") }
-            }
-            Txt(label, textStyle(0.875, 600), Modifier.padding(top = 1.rem, bottom = 0.375.rem))
+            FieldLabel("스미스 봉 무게", Modifier.padding(top = 1.rem), note = "기구에 적힌 무게")
             val value = smith.toDoubleOrNull()
             WeightInput(
                 smith,
@@ -157,7 +156,10 @@ internal fun PlateSheet(viewModel: WorkoutViewModel, state: RecordState.Ready, s
                 )
                 else -> SetiveButton("확인", close, Modifier.fillMaxWidth())
             }
-            SetiveButton("봉과 원판 설정", { viewModel.messages.notReady() }, Modifier.fillMaxWidth(), ButtonKind.Text)
+            SetiveButton("봉과 원판 설정", {
+                close()
+                onSettings()
+            }, Modifier.fillMaxWidth(), ButtonKind.Text)
         }
     }
 }

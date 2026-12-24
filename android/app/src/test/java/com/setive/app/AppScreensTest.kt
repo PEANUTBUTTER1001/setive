@@ -6,6 +6,8 @@ import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -28,7 +30,7 @@ abstract class AppScreenTest private constructor(private val scene: String, case
 
     override fun ComposeTestRule.prepare() {
         val viewModel = app.viewModel
-        val (item, set) = if (scene.startsWith("sheet")) app.firstSet else ("" to "")
+        val (item, set) = app.firstSet ?: ("" to "")
         when (scene) {
             "workout-error" -> {
                 val sets = app.store.ready!!.records.active!!.item(app.openItem)!!.sets
@@ -49,6 +51,19 @@ abstract class AppScreenTest private constructor(private val scene: String, case
                 onNode(hasSetTextAction()).performTextInput("벤치")
                 pickPart("유산소")
             }
+            "routine-error", "exform-error" -> onNodeWithText(if (scene == "routine-error") "저장" else "만들기").performClick()
+            "exercise-volume" -> {
+                onNodeWithText("전체").performScrollTo().performClick()
+                onNodeWithText("볼륨").performClick()
+                waitForIdle()
+                // 마지막 점에서 세 번째 점까지 옮김
+                while (true) {
+                    onNodeWithContentDescription("이전 기록").performClick()
+                    waitForIdle()
+                    if (onAllNodesWithText(THIRD_POINT).fetchSemanticsNodes().isNotEmpty()) break
+                }
+                onNode(hasScrollAction() and hasAnyDescendant(hasText("나의 기록"))).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -9999f) }
+            }
             "sheet-busy" -> viewModel.sheet.value = WorkoutSheet.Busy(Start.Free)
             "sheet-item" -> viewModel.sheet.value = WorkoutSheet.ItemMenu(item)
             "sheet-set" -> viewModel.sheet.value = WorkoutSheet.SetMenu(item, set)
@@ -68,13 +83,13 @@ abstract class AppScreenTest private constructor(private val scene: String, case
     }
 
     // 한 줄보다 긴 낱말을 나눌 때 프로토타입은 물음표만 다음 줄에 남기고, 앱은 앞 글자와 함께 내림
-    override fun known(case: Case) = if (scene == "sheet-finish" && case.width == 320 && case.font == 200) {
-        setOf("글자 없음: \"끝내시겠습니까\"", "글자 없음: \"?\"", "남는 글자: \"끝내시겠습니\"", "남는 글자: \"까?\"")
-    } else {
-        emptySet()
+    override fun known(case: Case): Set<String> {
+        val word = mapOf("sheet-finish" to "끝내시겠습니", "sheet-leave" to "나가시겠습니")[scene]
+        if (word == null || case.width != 320 || case.font != 200) return emptySet()
+        return setOf("글자 없음: \"${word}까\"", "글자 없음: \"?\"", "남는 글자: \"$word\"", "남는 글자: \"까?\"")
     }
 
-    // 접힌 종목의 이름이 한 글자씩 놓이는 폭. 띄어쓰기 자리에 앱만 빈 줄이 생겨 그 아래가 모두 밀림
+    // 완료한 세트 수 '3/3'도 한 줄에 들어가지 않는 폭. 앱은 빗금 뒤에서 줄을 바꾸지 않아 그 아래가 모두 밀림
     override fun skipped(case: Case) = scene == "workout-over" && case.width == 320 && case.font == 200
 
     private fun ComposeTestRule.pickPart(name: String) = pickChip(name, "전체 부위")
@@ -86,6 +101,8 @@ abstract class AppScreenTest private constructor(private val scene: String, case
     }
 
     companion object {
+        private const val THIRD_POINT = "7월 28일 화"
+
         fun cases(vararg scenes: String) = scenes.flatMap { scene -> ScreenTest.cases().map { arrayOf(scene, it.single()) } }
     }
 }
@@ -118,4 +135,29 @@ class SheetScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class ListScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
     companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("starter", "picker", "picker-none", "summary", "summary-free") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class RoutineScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("routines", "routines-empty", "routines-active", "routine-edit", "routine-types", "routine-new", "routine-error") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class ExerciseScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("browse", "exercise", "exercise-volume", "exercise-reps", "exercise-added", "exercise-assisted", "exercise-time") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class ExerciseListsTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("exercise-none", "exercise-once", "exercise-old", "exercise-mine", "myex", "myex-empty") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class ExerciseFormTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("exform-new", "exform-error", "exform-edit") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class EditSheetsTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("sheet-routine", "sheet-kind", "sheet-exercise", "sheet-exrest", "sheet-default-rest", "sheet-leave") }
 }

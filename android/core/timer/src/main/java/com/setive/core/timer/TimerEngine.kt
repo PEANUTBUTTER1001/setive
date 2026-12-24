@@ -35,6 +35,7 @@ class TimerEngine @Inject constructor(
     override val options = MutableStateFlow(store.loadOptions())
 
     init {
+        notifier.setSignal(options.value)
         refresh()
     }
 
@@ -91,6 +92,7 @@ class TimerEngine @Inject constructor(
 
     override fun updateOptions(change: (TimerOptions) -> TimerOptions) {
         options.value = change(options.value).also(store::saveOptions)
+        notifier.setSignal(options.value)
     }
 
     override fun setAppVisible(visible: Boolean) {
@@ -138,7 +140,7 @@ class TimerEngine @Inject constructor(
     private fun expire() {
         val current = live() ?: return
         set(current.over())
-        if (appVisible) notifier.signalInApp() else notifier.showEnded(current)
+        if (appVisible) notifier.signalInApp(options.value) else notifier.showEnded(current, options.value)
     }
 
     private fun set(next: RestTimer?) {

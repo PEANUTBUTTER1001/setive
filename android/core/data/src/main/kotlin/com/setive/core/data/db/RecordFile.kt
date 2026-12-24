@@ -2,6 +2,7 @@ package com.setive.core.data.db
 
 import android.content.Context
 import android.database.sqlite.SQLiteCantOpenDatabaseException
+import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabaseLockedException
 import android.database.sqlite.SQLiteDiskIOException
 import android.database.sqlite.SQLiteFullException
@@ -11,18 +12,36 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import java.io.File
+import java.io.IOException
 
 /** 기록 파일 하나와, 손상됐을 때 따로 보관하는 폴더 */
 class RecordFile(private val context: Context) {
     private val file get() = context.getDatabasePath(NAME)
     private val kept = File(context.noBackupFilesDir, "damaged")
 
+    /** 저장 형식을 바꾸기 직전의 파일 */
+    private val beforeUpgrade = File(context.noBackupFilesDir, "before-${RecordDatabase.VERSION}")
+
     /** 사용자가 손상 안내를 닫으면 만들어 두는 표시 */
     private val closed = File(kept, "closed")
 
     private var open: RecordDatabase? = null
 
-    val dao: RecordDao get() = (open ?: build(NAME).also { open = it }).records()
+    val dao: RecordDao get() = (open ?: openFile()).records()
+
+    private fun openFile(): RecordDatabase {
+        keepBeforeUpgrade()
+        return build(NAME).also { open = it }
+    }
+
+    /** 옛 형식이면 바꾸기 전에 복사해 둠. 복사할 공간이 없으면 바꾸지 않고 오류를 올려 보냄 */
+    private fun keepBeforeUpgrade() {
+        if (!file.isFile || file.length() == 0L) return
+        val version = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READWRITE) { }.use { it.version }
+        if (version !in 1 until RecordDatabase.VERSION) return
+        beforeUpgrade.mkdirs()
+        parts(file).forEach { it.copyTo(File(beforeUpgrade, it.name), overwrite = true) }
+    }
 
     /** 따로 보관한 파일이 있고 안내를 아직 닫지 않음 */
     val hasDamaged get() = newest() != null && !closed.exists()
@@ -58,6 +77,12 @@ class RecordFile(private val context: Context) {
         if (kept.isDirectory) closed.createNewFile()
     }
 
+    /** 따로 보관한 예전 기록까지 모두 지움 */
+    fun deleteKept() {
+        kept.deleteRecursively()
+        beforeUpgrade.deleteRecursively()
+    }
+
     fun close() {
         open?.close()
         open = null
@@ -74,6 +99,7 @@ class RecordFile(private val context: Context) {
                 SupportSQLiteOpenHelper.Configuration.builder(config.context).name(config.name).callback(Keep(config.callback)).build(),
             )
         }
+        .addMigrations(RecordDatabase.addSettings)
         .allowMainThreadQueries()
         .build()
 
@@ -95,5 +121,5 @@ class RecordFile(private val context: Context) {
 /** 파일은 멀쩡하지만 지금 읽거나 쓸 수 없는 오류. 공간 부족, 입출력 실패 등 */
 internal fun isTemporary(error: Throwable): Boolean = generateSequence(error) { it.cause }.any {
     it is SQLiteFullException || it is SQLiteDiskIOException || it is SQLiteCantOpenDatabaseException ||
-        it is SQLiteDatabaseLockedException || it is SQLiteOutOfMemoryException
+        it is SQLiteDatabaseLockedException || it is SQLiteOutOfMemoryException || it is IOException
 }

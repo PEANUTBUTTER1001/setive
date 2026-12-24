@@ -4,7 +4,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,9 +27,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
@@ -38,24 +34,26 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
-import com.setive.core.designsystem.DigitField
 import com.setive.core.designsystem.ErrorText
 import com.setive.core.designsystem.Fit
 import com.setive.core.designsystem.Icon
 import com.setive.core.designsystem.LocalColors
 import com.setive.core.designsystem.LocalFit
 import com.setive.core.designsystem.Radius
+import com.setive.core.designsystem.SetNumberButton
+import com.setive.core.designsystem.SetValueInput
 import com.setive.core.designsystem.SetiveIcon
 import com.setive.core.designsystem.Txt
 import com.setive.core.designsystem.bleed
-import com.setive.core.designsystem.border
+import com.setive.core.designsystem.color
+import com.setive.core.designsystem.fields
 import com.setive.core.designsystem.fixed
 import com.setive.core.designsystem.press
 import com.setive.core.designsystem.rem
 import com.setive.core.designsystem.textStyle
+import com.setive.core.designsystem.unitLabel
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.RecordType
 import com.setive.core.domain.workout.CheckResult
@@ -67,27 +65,13 @@ import com.setive.core.domain.workout.WorkoutItem
 import com.setive.core.domain.workout.WorkoutSet
 import com.setive.core.domain.workout.bySlot
 import com.setive.core.domain.workout.changeText
+import com.setive.core.domain.workout.errors
 import com.setive.core.domain.workout.slots
 import com.setive.core.domain.workout.text
 import com.setive.core.domain.workout.trimmed
-import com.setive.core.domain.workout.weightInput
 
 private val Between = 0.375.rem
 private val CheckWidth = 3.25.rem
-
-private val RecordType.fields
-    get() = listOfNotNull(
-        SetField.Weight.takeIf { hasWeight },
-        SetField.Reps.takeIf { hasReps },
-        SetField.Seconds.takeIf { hasTime },
-    )
-
-private val SetField.color: Color
-    @Composable get() = when (this) {
-        SetField.Weight -> LocalColors.current.weight
-        SetField.Reps -> LocalColors.current.reps
-        SetField.Seconds -> LocalColors.current.time
-    }
 
 /** 넓은 화면에서 입력칸의 폭. 값이 하나인 종목은 두 칸을 합침 */
 private fun fieldWidth(index: Int, count: Int): Dp = if (count == 1) 8.75.rem else if (index == 0) 4.5.rem else 3.875.rem
@@ -185,7 +169,16 @@ private fun SetRow(state: SetRowState, viewModel: WorkoutViewModel, lastRow: Boo
     val open = { viewModel.sheet.value = WorkoutSheet.SetMenu(state.itemId, state.set.id) }
     Column(if (fit == Fit.Wide) box.atLeast(WideMin) else box, verticalArrangement = Arrangement.spacedBy(Between, Alignment.CenterVertically)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Between), verticalAlignment = Alignment.CenterVertically) {
-            SetNumber(state, open)
+            SetNumberButton(
+                state.slot, state.set.isMain,
+                when {
+                    state.now -> colors.cta
+                    state.set.done -> colors.done
+                    state.set.isMain -> colors.ink
+                    else -> colors.ink2
+                },
+                if (fit == Fit.Tiny) 2.5.rem else 3.rem, "${state.slot.name} 메뉴", open,
+            )
             Previous(state, Modifier.weight(1f))
             if (fit == Fit.Wide) {
                 fields.forEachIndexed { i, field -> ValueField(state, field, viewModel, onCheck, Modifier.width(fieldWidth(i, fields.size))) }
@@ -210,28 +203,6 @@ private fun SetRow(state: SetRowState, viewModel: WorkoutViewModel, lastRow: Boo
     }
 }
 
-@Composable
-private fun SetNumber(state: SetRowState, onClick: () -> Unit) {
-    val colors = LocalColors.current
-    val color = when {
-        state.now -> colors.cta
-        state.set.done -> colors.done
-        state.set.isMain -> colors.ink
-        else -> colors.ink2
-    }
-    Box(
-        Modifier
-            .width(if (LocalFit.current == Fit.Tiny) 2.5.rem else 3.rem)
-            .press(RoundedCornerShape(Radius.small.fixed), onClick = onClick)
-            .semantics { contentDescription = "${state.slot.name} 메뉴" }
-            .heightIn(min = 3.rem),
-        contentAlignment = Alignment.Center,
-    ) {
-        val main = state.set.isMain
-        Txt(state.slot.short, textStyle(if (main) 1.0625 else 0.8125, 700, 1.0, number = main, tabular = false), color = color, maxLines = 1, dots = if (main) 4.fixed else 5.fixed)
-    }
-}
-
 /** 지난 기록의 같은 세트와, 완료했으면 그때보다 달라진 만큼 */
 @Composable
 private fun Previous(state: SetRowState, modifier: Modifier) {
@@ -249,66 +220,15 @@ private fun Previous(state: SetRowState, modifier: Modifier) {
 
 @Composable
 private fun ValueField(state: SetRowState, field: SetField, viewModel: WorkoutViewModel, onCheck: () -> Unit, modifier: Modifier) {
-    val colors = LocalColors.current
     val fit = LocalFit.current
     val focus = LocalFocusManager.current
-    val requester = remember { FocusRequester() }
-    val bad = state.error?.field == field
-    LaunchedEffect(state.error) { if (bad) requester.requestFocus() }
-    val value = when (field) {
-        SetField.Weight -> state.set.weightInput(state.unit)
-        SetField.Reps -> state.set.reps
-        SetField.Seconds -> state.set.seconds
-    }
-    val label = when (field) {
-        SetField.Weight -> (if (state.type == RecordType.AssistedWeight) "보조 중량 " else if (state.type == RecordType.AddedWeight) "추가 중량 " else "중량 ") + state.unit.label
-        SetField.Reps -> "횟수"
-        SetField.Seconds -> "시간 초"
-    }
-    var typing by remember { mutableStateOf(false) }
-    val right = fit != Fit.Wide && !state.now && !typing
-    val shape = RoundedCornerShape(Radius.medium.fixed)
-    val style = textStyle(1.25, 700, 1.0, number = true).merge(TextStyle(color = field.color, textAlign = if (right) TextAlign.End else TextAlign.Center))
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(0.375.rem), verticalAlignment = Alignment.CenterVertically) {
-        DigitField(
-            value, { viewModel.session.type(state.itemId, state.set.id, field, it) },
-            "${state.slot.name} $label", style, 7,
-            Modifier.weight(1f).focusRequester(requester),
-            allowed = { it in '0'..'9' || it == '-' || it == '.' && field == SetField.Weight },
-            decimal = field == SetField.Weight,
-            errorText = state.error?.message,
-            dots = colors.control.takeIf { !state.now || bad },
+        SetValueInput(
+            state.set, field, state.type, state.unit, state.slot.name, { viewModel.session.type(state.itemId, state.set.id, field, it) },
+            Modifier.weight(1f), state.error, highlighted = state.now, right = fit != Fit.Wide && !state.now,
             onDone = { if (state.now) onCheck() else focus.clearFocus() },
-        ) { focused, inner ->
-            LaunchedEffect(focused) { typing = focused }
-            val line = when {
-                bad -> colors.danger
-                state.now -> field.color
-                focused -> colors.control
-                else -> null
-            }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(3.rem)
-                    .then(if (focused || state.now && !bad) Modifier.background(colors.surface, shape) else Modifier)
-                    .then(if (line != null) Modifier.border(if (focused) 2.border else 1.border, line, shape) else Modifier)
-                    .padding(1.border)
-                    .padding(start = 0.125.rem, end = if (right) 0.rem else 0.125.rem),
-                contentAlignment = if (right) Alignment.CenterEnd else Alignment.Center,
-            ) {
-                if (value.isEmpty()) Txt("–", style, color = colors.ink2)
-                inner()
-            }
-        }
-        if (fit != Fit.Wide) {
-            val name = when (field) {
-                SetField.Weight -> state.unit.label
-                SetField.Reps -> "회"
-                SetField.Seconds -> "초"
-            }
-            Txt(name, textStyle(0.875), Modifier.clearAndSetSemantics { }, maxLines = 1)
-        }
+        )
+        if (fit != Fit.Wide) Txt(field.unitLabel(state.unit), textStyle(0.875), Modifier.clearAndSetSemantics { }, maxLines = 1)
     }
 }
 

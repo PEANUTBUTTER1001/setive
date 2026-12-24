@@ -3,16 +3,24 @@ package com.setive.core.data.db
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.RoomDatabase
 import androidx.room.Transaction
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.RecordType
+import com.setive.core.domain.settings.Settings
+import com.setive.core.domain.settings.TextSize
+import com.setive.core.domain.settings.ThemeChoice
+import com.setive.core.domain.workout.PlateSetup
 import com.setive.core.domain.workout.Records
 import com.setive.core.domain.workout.Routine
 import com.setive.core.domain.workout.RoutineItem
+import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.Workout
 import com.setive.core.domain.workout.WorkoutItem
 import com.setive.core.domain.workout.recentFirst
@@ -22,11 +30,28 @@ import com.setive.core.domain.workout.recentFirst
         ExerciseRow::class,
         RoutineRow::class, RoutineItemRow::class, RoutineSetRow::class,
         WorkoutRow::class, WorkoutItemRow::class, WorkoutSetRow::class,
+        SettingRow::class, ExerciseRestRow::class,
     ],
-    version = 1,
+    version = RecordDatabase.VERSION,
 )
 abstract class RecordDatabase : RoomDatabase() {
     abstract fun records(): RecordDao
+
+    companion object {
+        const val VERSION = 2
+
+        /** 설정을 기록과 함께 저장. 원래 있던 표는 건드리지 않음 */
+        val addSettings = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE `setting` (`id` INTEGER NOT NULL, `unit` TEXT NOT NULL, `restSec` INTEGER NOT NULL, `autoRest` INTEGER NOT NULL, " +
+                        "`announceBest` INTEGER NOT NULL, `theme` TEXT NOT NULL, `textSize` TEXT NOT NULL, `barKg` REAL NOT NULL, `smithKg` REAL, " +
+                        "`ownedKg` TEXT NOT NULL, `barLb` REAL NOT NULL, `smithLb` REAL, `ownedLb` TEXT NOT NULL, `lastBackupAt` INTEGER, PRIMARY KEY(`id`))",
+                )
+                db.execSQL("CREATE TABLE `exercise_rest` (`exerciseId` TEXT NOT NULL, `sec` INTEGER NOT NULL, PRIMARY KEY(`exerciseId`))")
+            }
+        }
+    }
 }
 
 @Dao
@@ -42,11 +67,15 @@ abstract class RecordDao {
             WorkoutItem(it.id, it.exerciseId, workoutSets[it.id].orEmpty(), it.restSec, it.note, it.newGoal)
         }
         val workouts = workouts().map { Workout(it.id, it.name, it.startAt, it.endAt, it.routineId, it.note, workoutItems[it.id].orEmpty()) }
+        val setting = settings().firstOrNull()
         return Records(
             routines = routines().map { Routine(it.id, it.name, routineItems[it.id].orEmpty()) },
             workouts = workouts.filter { it.endAt != null }.recentFirst(),
             active = workouts.firstOrNull { it.endAt == null },
             customExercises = exercises().map(::exercise),
+            settings = setting?.let(::settings) ?: Settings(),
+            restByExercise = rests().associate { it.exerciseId to it.sec },
+            lastBackupAt = setting?.lastBackupAt,
         )
     }
 
@@ -60,6 +89,11 @@ abstract class RecordDao {
         if (saved.routines != next.routines) {
             (saved.routines - next.routines.toSet()).forEach { deleteRoutine(it.id) }
             next.routines.forEachIndexed { i, routine -> writeRoutine(i, routine, saved.routines) }
+        }
+        if (saved.settings != next.settings || saved.lastBackupAt != next.lastBackupAt) putSetting(row(next.settings, next.lastBackupAt))
+        if (saved.restByExercise != next.restByExercise) {
+            deleteRests()
+            addRests(next.restByExercise.map { (id, sec) -> ExerciseRestRow(id, sec) })
         }
         val before = saved.all.associateBy { it.id }
         val after = next.all
@@ -98,6 +132,36 @@ abstract class RecordDao {
         it.id, position, it.name, it.part.name, it.helpers.joinToString(",") { part -> part.name },
         it.equipment.name, it.type.name, it.aliases.joinToString("\n"), it.motion, it.archived,
     )
+
+    private fun settings(row: SettingRow) = Settings(
+        unit = WeightUnit.valueOf(row.unit),
+        restSec = row.restSec,
+        autoRest = row.autoRest,
+        announceBest = row.announceBest,
+        plates = mapOf(
+            WeightUnit.Kg to PlateSetup(row.barKg, row.smithKg, row.ownedKg.plates()),
+            WeightUnit.Lb to PlateSetup(row.barLb, row.smithLb, row.ownedLb.plates()),
+        ),
+        theme = ThemeChoice.valueOf(row.theme),
+        textSize = TextSize.valueOf(row.textSize),
+    )
+
+    private fun String.plates() = split(',').filter { it.isNotEmpty() }.map { it.toDouble() }
+
+    private fun row(it: Settings, lastBackupAt: Long?): SettingRow {
+        val kg = it.plates.getValue(WeightUnit.Kg)
+        val lb = it.plates.getValue(WeightUnit.Lb)
+        return SettingRow(
+            id = 0, it.unit.name, it.restSec, it.autoRest, it.announceBest, it.theme.name, it.textSize.name,
+            kg.bar, kg.smithBar, kg.owned.joinToString(","), lb.bar, lb.smithBar, lb.owned.joinToString(","), lastBackupAt,
+        )
+    }
+
+    @Query("SELECT * FROM setting") protected abstract fun settings(): List<SettingRow>
+    @Query("SELECT * FROM exercise_rest") protected abstract fun rests(): List<ExerciseRestRow>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) protected abstract fun putSetting(row: SettingRow)
+    @Insert protected abstract fun addRests(rows: List<ExerciseRestRow>)
+    @Query("DELETE FROM exercise_rest") protected abstract fun deleteRests()
 
     @Query("SELECT * FROM exercise ORDER BY position") protected abstract fun exercises(): List<ExerciseRow>
     @Query("SELECT * FROM routine ORDER BY position") protected abstract fun routines(): List<RoutineRow>

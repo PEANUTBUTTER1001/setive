@@ -17,30 +17,51 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.getOrNull
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.setive.core.designsystem.Gutter
+import com.setive.core.designsystem.LeaveSheet
+import com.setive.core.designsystem.LocalSheets
 import com.setive.core.designsystem.Screen
 import com.setive.core.designsystem.SetiveIcon
+import com.setive.core.designsystem.SheetHost
 import com.setive.core.designsystem.Snackbar
 import com.setive.core.designsystem.TabBar
 import com.setive.core.designsystem.TabItem
 import com.setive.core.designsystem.rem
 import com.setive.core.domain.Messages
+import com.setive.core.domain.RecordFormat
+import com.setive.core.domain.exercise.BodyPart
+import com.setive.core.domain.exercise.Equipment
+import com.setive.core.domain.workout.ExerciseDraft
 import com.setive.core.domain.workout.LoadProblem
+import com.setive.core.domain.workout.RecordEditor
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.RecordStore
+import com.setive.core.domain.workout.Routine
 import com.setive.core.domain.workout.Starter
-import com.setive.core.domain.workout.plus
+import com.setive.core.domain.workout.newId
+import com.setive.core.domain.workout.settings
+import com.setive.feature.exercise.ExerciseFormScreen
+import com.setive.feature.exercise.ExerciseScreen
+import com.setive.feature.exercise.MyExercisesScreen
 import com.setive.feature.exercise.PickExercisesScreen
+import com.setive.feature.exercise.draft
+import com.setive.feature.exercise.newExerciseDraft
 import com.setive.feature.history.SummaryScreen
+import com.setive.feature.routine.RoutineEditScreen
+import com.setive.feature.routine.RoutinesScreen
 import com.setive.feature.routine.StarterRows
 import com.setive.feature.routine.StarterScreen
 import com.setive.feature.workout.HomeScreen
@@ -50,21 +71,43 @@ import com.setive.feature.workout.PhoneActions
 import com.setive.feature.workout.RestDock
 import com.setive.feature.workout.ResumeWorkout
 import com.setive.feature.workout.SaveNotice
+import com.setive.feature.workout.Start
 import com.setive.feature.workout.TimerScreen
 import com.setive.feature.workout.WorkoutEvent
 import com.setive.feature.workout.WorkoutScreen
 import com.setive.feature.workout.WorkoutSheets
 import com.setive.feature.workout.WorkoutViewModel
+import com.setive.feature.workout.rememberToday
 import kotlinx.coroutines.delay
 
-/** 홈 위에 쌓이는 화면의 이름. 앱이 정리됐다가 돌아와도 보던 화면을 되살리도록 글자로 보관 */
+/** 탭 위에 쌓이는 화면의 이름. 앱이 정리됐다가 돌아와도 보던 화면을 되살리도록 글자로 보관 */
 private object Route {
     const val WORKOUT = "workout"
     const val TIMER = "timer"
-    const val PICK = "pick"
     const val STARTER = "starter:"
     const val SUMMARY = "summary:"
+
+    /** 종목 고르기. 고른 종목은 바로 아래에 쌓인 화면으로 */
+    const val PICK = "pick"
+
+    /** 종목 살펴보기. 뒤에 처음 고를 부위 */
+    const val BROWSE = "browse:"
+    const val EXERCISE = "exercise:"
+    const val MY_EXERCISES = "my-exercises"
+    const val NEW_EXERCISE = "exercise-new"
+    const val EDIT_EXERCISE = "exercise-edit:"
+    const val NEW_ROUTINE = "routine-new"
+    const val EDIT_ROUTINE = "routine-edit:"
 }
+
+private object Tab {
+    const val HOME = 0
+    const val ROUTINES = 1
+    const val RECORDS = 2
+    const val SETTINGS = 3
+}
+
+private fun String?.after(prefix: String) = this?.takeIf { it.startsWith(prefix) }?.removePrefix(prefix)
 
 private val tabs = listOf(
     TabItem(SetiveIcon.Home, "홈"),
@@ -79,105 +122,222 @@ fun SetiveScreen(
     workouts: WorkoutViewModel,
     store: RecordStore,
     starters: List<Starter>,
+    format: RecordFormat,
     phone: PhoneActions,
     systemBars: WindowInsets = WindowInsets.safeDrawing,
     navigationBar: WindowInsets = WindowInsets.navigationBars,
+    startTab: Int = Tab.HOME,
     routes: List<String> = emptyList(),
 ) {
     val messages = workouts.messages
+    val editor = remember(store, messages) { RecordEditor(store, messages, workouts.clock::millis) }
+    val sheets = remember { SheetHost() }
     val holder = rememberSaveableStateHolder()
+    var tab by rememberSaveable { mutableIntStateOf(startTab) }
     var stack by rememberSaveable { mutableStateOf(routes) }
     val route = stack.lastOrNull()
     val state by store.state.collectAsStateWithLifecycle()
 
+    // 화면 사이에 주고받는 값. 받은 화면이 쓰고 나면 비움
+    var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var created by rememberSaveable { mutableStateOf<String?>(null) }
+    var search by rememberSaveable { mutableStateOf(listOf("", "", "")) }
+
+    /** 저장하지 않은 내용이 있는 화면 */
+    var unsaved by rememberSaveable { mutableStateOf(emptyList<String>()) }
+
     fun show(next: List<String>) {
         (stack - next.toSet()).forEach(holder::removeState)
+        unsaved = unsaved.filter { it in next }
         stack = next
     }
 
-    val home = { show(emptyList()) }
+    fun showTab(next: Int) {
+        show(emptyList())
+        if (next != tab) holder.removeState("tab$tab")
+        tab = next
+    }
+
+    val push = { next: String -> if (route != next) show(stack + next) }
     val pop = { show(stack.dropLast(1)) }
-    val openTimer = { if (route != Route.TIMER) show(stack + Route.TIMER) }
+    val home = { showTab(Tab.HOME) }
+    val openTimer = { push(Route.TIMER) }
+    val openExercise = { id: String -> push(Route.EXERCISE + id) }
+    val newExercise = { part: BodyPart?, equipment: Equipment?, name: String ->
+        search = listOf(part?.name.orEmpty(), equipment?.name.orEmpty(), name)
+        push(Route.NEW_EXERCISE)
+    }
+    val markUnsaved = { on: Boolean -> if (route != null) unsaved = if (on) unsaved + route else unsaved - route }
+
     LaunchedEffect(Unit) {
+        // 알림을 눌러 다른 화면으로 옮길 때 적던 내용이 있으면 먼저 되물음
+        fun leave(act: () -> Unit) = if (unsaved.isEmpty()) act() else sheets.show { close -> LeaveSheet(close, act) }
         workouts.events.collect {
             when (it) {
-                WorkoutEvent.OpenWorkout -> show(listOf(Route.WORKOUT))
+                WorkoutEvent.OpenWorkout -> leave { show(listOf(Route.WORKOUT)) }
                 WorkoutEvent.OpenTimer -> if (stack.lastOrNull() != Route.TIMER) show(stack + Route.TIMER)
                 WorkoutEvent.OpenHome -> home()
                 is WorkoutEvent.Finished -> show(listOf(Route.SUMMARY + it.workoutId))
             }
         }
     }
-    BackHandler(stack.isNotEmpty(), pop)
+    BackHandler(stack.isNotEmpty() || tab != Tab.HOME) { if (stack.isEmpty()) home() else pop() }
 
     Screen(Modifier.fillMaxSize()) {
         val ready = state as? RecordState.Ready ?: return@Screen
-        val active = ready.records.active
+        val records = ready.records
+        val active = records.active
+        val today = rememberToday(workouts.clock)
         val saveNotice = @Composable { if (ready.saveFailed) SaveNotice(store, messages, Modifier.padding(horizontal = Gutter, vertical = 0.25.rem)) }
         val loadNotice = @Composable { problem: LoadProblem -> LoadNotice(problem, store, messages) }
         val sides = WindowInsetsSides.Top + WindowInsetsSides.Horizontal
-        Column(Modifier.fillMaxSize().windowInsetsPadding(systemBars.only(sides))) {
-            Box(Modifier.weight(1f)) {
-                Column(Modifier.fillMaxSize()) {
-                    if (route != Route.WORKOUT) saveNotice()
-                    holder.SaveableStateProvider(route ?: "home") {
-                        when {
-                            route == null -> HomeScreen(
-                                workouts, ready, openTimer,
-                                starters = { StarterRows(starters, ready.exercises) { show(stack + (Route.STARTER + it.id)) } },
-                                loadNotice = loadNotice,
-                            )
-                            route == Route.TIMER -> TimerScreen(workouts, phone, pop)
-                            route == Route.PICK && active != null -> PickExercisesScreen(
-                                ready.exercises.visible, pop,
-                                onAdd = {
-                                    workouts.session.add(it)
-                                    pop()
-                                },
-                                onExercise = messages::notReady,
-                                onNew = messages::notReady,
-                            )
-                            route == Route.WORKOUT && active != null -> WorkoutScreen(
-                                workouts, ready, active, phone, pop,
-                                onPickExercises = { show(stack + Route.PICK) },
-                                saveNotice = saveNotice,
-                                loadNotice = loadNotice,
-                            )
-                            route.startsWith(Route.STARTER) -> starters.firstOrNull { Route.STARTER + it.id == route }?.let { starter ->
-                                StarterScreen(starter, ready.exercises, pop, messages::notReady) {
-                                    addStarter(starter, store, workouts, messages)
-                                    home()
-                                }
-                            }
-                            route.startsWith(Route.SUMMARY) -> ready.records.workouts.firstOrNull { Route.SUMMARY + it.id == route }?.let {
-                                SummaryScreen(it, ready.records.workouts, ready.exercises, workouts.settings.value.unit, home, messages::notReady)
-                            } ?: LaunchedEffect(Unit) { home() }
-                            // 운동을 막 끝냈으면 요약으로 넘어가는 중. 그대로 남아 있으면 홈으로
-                            else -> LaunchedEffect(Unit) {
-                                delay(300)
-                                home()
-                            }
-                        }
-                    }
-                }
-                Message(messages, Modifier.align(Alignment.BottomCenter))
-            }
+
+        @Composable
+        fun Starters() = StarterRows(starters, ready.exercises) { push(Route.STARTER + it.id) }
+
+        @Composable
+        fun Home() = HomeScreen(
+            workouts, ready, openTimer,
+            starters = { Starters() },
+            loadNotice = loadNotice,
+            onHelp = messages::notReady,
+            onWeek = messages::notReady,
+            onRoutine = { push(Route.EDIT_ROUTINE + it) },
+            onRecords = messages::notReady,
+            onRecord = { messages.notReady() },
+        )
+
+        @Composable
+        fun Routines() = RoutinesScreen(
+            ready, starters, editor, today,
+            onNew = { push(Route.NEW_ROUTINE) },
+            onEdit = { push(Route.EDIT_ROUTINE + it) },
+            onStart = { workouts.request(Start.Routine(it)) },
+            onStarter = { push(Route.STARTER + it.id) },
+            onExercise = openExercise,
+            onBrowse = { push(Route.BROWSE + it?.name.orEmpty()) },
+            onMyExercises = { push(Route.MY_EXERCISES) },
+        )
+
+        @Composable
+        fun PickExercises(onAdd: ((List<String>) -> Unit)?, part: BodyPart? = null) = PickExercisesScreen(
+            ready.exercises.visible, pop, onAdd, openExercise, newExercise, part, created, onCreatedUsed = { created = null },
+        )
+
+        @Composable
+        fun EditRoutine(start: Routine, isNew: Boolean) = RoutineEditScreen(
+            start, isNew, imported = false, ready, editor, format, messages, picked,
+            onPickedUsed = { picked = emptyList() },
+            onPickExercises = { push(Route.PICK) },
+            onUnsaved = markUnsaved,
+            onSaved = { if (isNew) showTab(Tab.ROUTINES) else pop() },
+            onBack = pop,
+        )
+
+        @Composable
+        fun EditExercise(start: ExerciseDraft, id: String?) {
+            val adds = id == null && stack.getOrNull(stack.lastIndex - 1) == Route.PICK
+            ExerciseFormScreen(
+                start, id, adds, ready, editor, messages, markUnsaved,
+                onSaved = {
+                    if (id == null) created = it
+                    pop()
+                },
+                onBack = pop,
+            )
+        }
+
+        @Composable
+        fun Body(route: String) {
+            val exercise = (route.after(Route.EXERCISE) ?: route.after(Route.EDIT_EXERCISE))?.let { ready.exercises[it] }
+            val routine = route.after(Route.EDIT_ROUTINE)?.let { id -> records.routines.firstOrNull { it.id == id } }
+            val starter = route.after(Route.STARTER)?.let { id -> starters.firstOrNull { it.id == id } }
+            val finished = route.after(Route.SUMMARY)?.let { id -> records.workouts.firstOrNull { it.id == id } }
             when {
-                route == Route.WORKOUT -> if (active != null) RestDock(workouts, active, openTimer, phone.openSmallWindow)
-                route == null || route.startsWith(Route.SUMMARY) -> {
-                    if (active != null && route != null) ResumeWorkout(workouts, active)
-                    MiniDock(workouts.timer, openTimer)
+                route == Route.TIMER -> TimerScreen(workouts, phone, pop)
+                route == Route.WORKOUT && active != null -> WorkoutScreen(
+                    workouts, ready, active, phone, pop,
+                    onPickExercises = { push(Route.PICK) },
+                    onExercise = openExercise,
+                    saveNotice = saveNotice,
+                    loadNotice = loadNotice,
+                )
+                route == Route.PICK -> PickExercises(
+                    onAdd = {
+                        if (stack.getOrNull(stack.lastIndex - 1) == Route.WORKOUT) workouts.session.add(it) else picked = it
+                        pop()
+                    },
+                )
+                route.startsWith(Route.BROWSE) -> PickExercises(onAdd = null, BodyPart.entries.firstOrNull { Route.BROWSE + it.name == route })
+                route == Route.MY_EXERCISES -> MyExercisesScreen(
+                    records.customExercises, editor,
+                    onNew = { newExercise(null, null, "") },
+                    onExercise = openExercise,
+                    onEdit = { push(Route.EDIT_EXERCISE + it) },
+                    onBack = pop,
+                )
+                route == Route.NEW_EXERCISE -> {
+                    val (part, equipment, name) = search
+                    val start = newExerciseDraft(
+                        ready.exercises.all, BodyPart.entries.firstOrNull { it.name == part }, Equipment.entries.firstOrNull { it.name == equipment }, name,
+                    )
+                    EditExercise(start, null)
                 }
-            }
-            if (route == null) {
-                TabBar(tabs, 0, { if (it != 0) messages.notReady() }, insets = navigationBar)
-            } else {
-                Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(navigationBar.union(WindowInsets.ime)))
+                route == Route.NEW_ROUTINE -> EditRoutine(remember { Routine(newId(), "", emptyList()) }, isNew = true)
+                routine != null -> EditRoutine(routine, isNew = false)
+                exercise != null && route.startsWith(Route.EDIT_EXERCISE) -> EditExercise(exercise.draft(), exercise.id)
+                exercise != null -> ExerciseScreen(
+                    exercise, ready, editor, today,
+                    onEdit = { push(Route.EDIT_EXERCISE + exercise.id) },
+                    onRecord = { messages.notReady() },
+                    onBack = pop,
+                )
+                starter != null -> StarterScreen(starter, ready.exercises, pop, openExercise) {
+                    editor.addStarter(starter)
+                    showTab(Tab.ROUTINES)
+                }
+                finished != null -> SummaryScreen(finished, records.workouts, ready.exercises, records.settings.unit, home, messages::notReady)
+                // 운동을 막 끝냈으면 요약으로 넘어가는 중. 그대로 남아 있으면 홈으로
+                else -> LaunchedEffect(Unit) {
+                    delay(300)
+                    home()
+                }
             }
         }
-        WorkoutSheets(workouts, ready, phone)
+
+        CompositionLocalProvider(LocalSheets provides sheets) {
+            Column(Modifier.fillMaxSize().windowInsetsPadding(systemBars.only(sides))) {
+                Box(Modifier.weight(1f)) {
+                    Column(Modifier.fillMaxSize()) {
+                        if (route != Route.WORKOUT) saveNotice()
+                        holder.SaveableStateProvider(route ?: "tab$tab") {
+                            if (route != null) Body(route) else if (tab == Tab.ROUTINES) Routines() else Home()
+                        }
+                    }
+                    Message(messages, Modifier.align(Alignment.BottomCenter))
+                }
+                when {
+                    route == Route.WORKOUT -> if (active != null) RestDock(workouts, active, openTimer, phone.openSmallWindow)
+                    route == null || route.hasDock -> {
+                        if (active != null && (route != null || tab != Tab.HOME)) ResumeWorkout(workouts, active)
+                        MiniDock(workouts.timer, openTimer)
+                    }
+                }
+                if (route == null) {
+                    TabBar(tabs, tab, { if (it > Tab.ROUTINES) messages.notReady() else if (it != tab) showTab(it) }, insets = navigationBar)
+                } else {
+                    Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(navigationBar.union(WindowInsets.ime)))
+                }
+            }
+            WorkoutSheets(workouts, ready, phone, onPlateSettings = messages::notReady)
+            if (sheets.content != null) BackHandler(onBack = sheets::close)
+            sheets.Content()
+        }
     }
 }
+
+/** 진행 중인 운동과 휴식을 아래에 보여 주는 화면인지 */
+private val String.hasDock get() = this == Route.MY_EXERCISES || startsWith(Route.EXERCISE) || startsWith(Route.SUMMARY)
 
 /** 화면 아래의 짧은 안내. 시간이 지나면 사라짐 */
 @Composable
@@ -194,14 +354,4 @@ private fun Message(messages: Messages, modifier: Modifier) {
         action = "되돌리기".takeIf { now.undo != null },
         onAction = messages::undo,
     )
-}
-
-private fun addStarter(starter: Starter, store: RecordStore, workouts: WorkoutViewModel, messages: Messages) {
-    val ready = store.state.value as? RecordState.Ready ?: return
-    val all = ready.records.routines.plus(starter, ready.exercises, workouts.settings.value.unit)
-    val added = all.take(all.size - ready.records.routines.size)
-    store.change { it.copy(routines = added + it.routines) }
-    messages.show(if (added.size > 1) "루틴 ${added.size}개를 추가했습니다" else "루틴을 추가했습니다") {
-        store.change { records -> records.copy(routines = records.routines - added.toSet()) }
-    }
 }

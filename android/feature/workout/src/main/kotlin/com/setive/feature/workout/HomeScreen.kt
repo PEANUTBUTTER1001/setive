@@ -82,6 +82,8 @@ import com.setive.core.domain.workout.next
 import com.setive.core.domain.workout.partSets
 import com.setive.core.domain.workout.routineTurns
 import com.setive.core.domain.workout.setSizes
+import com.setive.core.domain.workout.settings
+import com.setive.core.domain.workout.text
 import com.setive.core.domain.workout.totals
 import com.setive.core.domain.workout.weekOf
 import java.time.LocalDate
@@ -95,6 +97,12 @@ fun HomeScreen(
     /** 루틴이 하나도 없을 때 보여 줄 기본 루틴 목록 */
     starters: @Composable () -> Unit,
     loadNotice: @Composable (LoadProblem) -> Unit,
+    onHelp: () -> Unit,
+    /** 이번 주 통계 */
+    onWeek: () -> Unit,
+    onRoutine: (String) -> Unit,
+    onRecords: () -> Unit,
+    onRecord: (String) -> Unit,
 ) {
     val colors = LocalColors.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -103,16 +111,15 @@ fun HomeScreen(
     val active = records.active
     val turns = remember(records.routines, records.workouts) { routineTurns(records.routines, records.workouts) }
     val next = turns.firstOrNull { it.routine.items.isNotEmpty() }
-    val notReady = viewModel.messages::notReady
     // 기록 파일을 열지 못하는 동안에는 지난 기록에 관한 내용을 숨김
     val known = state.problem != LoadProblem.Unavailable
     Column(Modifier.fillMaxSize()) {
         MainTopBar("Setive") {
             Txt(dateText(today), textStyle(), Modifier.padding(end = 0.25.rem), color = colors.ink2)
-            IconButton(SetiveIcon.Help, "도움말", notReady)
+            IconButton(SetiveIcon.Help, "도움말", onHelp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Gutter, end = Gutter, bottom = 1.5.rem)) {
-            if (known) ThisWeek(remember(records.workouts, today) { weekOf(records.workouts, today) }, notReady)
+            if (known) ThisWeek(remember(records.workouts, today) { weekOf(records.workouts, today) }, onWeek)
             when {
                 active != null -> ActiveHero(viewModel, state, active)
                 next != null -> RoutineHero(viewModel, state, next, today, known)
@@ -128,7 +135,7 @@ fun HomeScreen(
                     val routine = turn.routine
                     val last = turn.last?.let { agoText(dayOf(it.startAt), today) + " · " }.orEmpty()
                     PictureRow(
-                        routine.name, "$last${routine.items.size}종목 · ${routine.setCount}세트", notReady,
+                        routine.name, "$last${routine.items.size}종목 · ${routine.setCount}세트", { onRoutine(routine.id) },
                         picture = { BodyMap(normalizedLoad(routine.partSets(state.exercises)), Modifier.width(mapPictureWidth)) },
                         trailing = { StartButton("${routine.name} 시작", { viewModel.request(Start.Routine(routine.id)) }) },
                     )
@@ -137,7 +144,7 @@ fun HomeScreen(
             SectionLink("휴식 타이머", "시간 직접 입력", onOpenTimer)
             RestPresets({ viewModel.request(Start.Timer(it)) }, action = " 타이머 시작")
             val recent = records.workouts.take(4)
-            if (recent.isEmpty()) SectionTitle("최근 운동") else SectionLink("최근 운동", "전체 기록", notReady)
+            if (recent.isEmpty()) SectionTitle("최근 운동") else SectionLink("최근 운동", "전체 기록", onRecords)
             state.problem?.let { loadNotice(it) }
             when {
                 !known -> Unit
@@ -150,7 +157,7 @@ fun HomeScreen(
                         append(" · ")
                         colored("${sets}세트", colors.done)
                     }
-                    RecordRow(workout.name, note, workout.setSizes(state.exercises), notReady)
+                    RecordRow(workout.name, note, workout.setSizes(state.exercises), { onRecord(workout.id) })
                 }
             }
         }

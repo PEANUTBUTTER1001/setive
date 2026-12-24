@@ -18,6 +18,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.setive.core.domain.timer.RestTimer
+import com.setive.core.domain.timer.TimerOptions
 import com.setive.core.domain.timer.TimerStatus
 import com.setive.core.domain.timer.clockText
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -25,24 +26,41 @@ import javax.inject.Inject
 
 class TimerNotifier @Inject constructor(@ApplicationContext private val context: Context) {
     private val manager = NotificationManagerCompat.from(context)
+    private val system = context.getSystemService(NotificationManager::class.java)
     private val vibration = longArrayOf(0, 200, 100, 200)
 
     init {
-        context.getSystemService(NotificationManager::class.java).createNotificationChannels(
-            listOf(
-                NotificationChannel(ONGOING, text(R.string.timer_channel_ongoing), NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = text(R.string.timer_channel_ongoing_desc)
-                    setSound(null, null)
-                    setShowBadge(false)
-                },
-                NotificationChannel(END, text(R.string.timer_channel_end), NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = text(R.string.timer_channel_end_desc)
-                    vibrationPattern = vibration
-                    enableVibration(true)
-                },
-            ),
+        system.createNotificationChannel(
+            NotificationChannel(ONGOING, text(R.string.timer_channel_ongoing), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = text(R.string.timer_channel_ongoing_desc)
+                setSound(null, null)
+                setShowBadge(false)
+            },
         )
     }
+
+    /**
+     * 휴식 종료 알림의 소리와 진동을 설정에 맞춤. 만든 채널의 소리는 앱이 바꿀 수 없어 조합마다 따로 두고, 쓰는 것 하나만 남김.
+     * 휴대폰 설정에서 낮추거나 끈 중요도는 새 채널에도 이어받음
+     */
+    fun setSignal(options: TimerOptions) {
+        val id = endChannel(options)
+        val old = system.notificationChannels.filter { it.id.startsWith(END) }
+        if (old.map { it.id } == listOf(id)) return
+        val importance = old.minOfOrNull { it.importance } ?: NotificationManager.IMPORTANCE_HIGH
+        system.createNotificationChannel(
+            NotificationChannel(id, text(R.string.timer_channel_end), importance).apply {
+                description = text(R.string.timer_channel_end_desc)
+                if (!options.sound) setSound(null, null)
+                if (options.vibration) vibrationPattern = this@TimerNotifier.vibration
+                enableVibration(options.vibration)
+            },
+        )
+        old.filter { it.id != id }.forEach { system.deleteNotificationChannel(it.id) }
+    }
+
+    private fun endChannel(options: TimerOptions) =
+        END + (if (options.sound) "" else "_no_sound") + if (options.vibration) "" else "_no_vibration"
 
     /** 알림 권한과 진행 알림 채널이 모두 켜져 있는지 */
     val isOn: Boolean
@@ -94,11 +112,11 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
     fun cancelOngoing() = manager.cancel(ONGOING_ID)
 
     @SuppressLint("MissingPermission")
-    fun showEnded(timer: RestTimer) {
+    fun showEnded(timer: RestTimer, options: TimerOptions) {
         if (!isAllowed) return
         manager.notify(
             END_ID,
-            NotificationCompat.Builder(context, END)
+            NotificationCompat.Builder(context, endChannel(options))
                 .setSmallIcon(R.drawable.timer_ic_timer)
                 .setContentTitle(text(R.string.timer_over))
                 .setContentText(timer.rest?.next ?: text(R.string.timer_name))
@@ -114,16 +132,17 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
 
     /** 앱 화면을 보고 있을 때의 종료 신호. 휴대폰의 무음·진동 설정을 따르고 음악은 멈추지 않음 */
     @SuppressLint("MissingPermission")
-    fun signalInApp() {
+    fun signalInApp(options: TimerOptions) {
         val mode = context.getSystemService(AudioManager::class.java).ringerMode
         if (mode == AudioManager.RINGER_MODE_SILENT) return
         val attributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).build()
-        if (mode == AudioManager.RINGER_MODE_NORMAL) {
+        if (options.sound && mode == AudioManager.RINGER_MODE_NORMAL) {
             RingtoneManager.getRingtone(context, RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION))?.apply {
                 audioAttributes = attributes
                 play()
             }
         }
+        if (!options.vibration) return
         @Suppress("DEPRECATION")
         context.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(vibration, -1), attributes)
     }

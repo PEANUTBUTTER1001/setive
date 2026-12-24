@@ -96,6 +96,30 @@ data class WorkoutSetRow(
     val doneAt: Long?,
 )
 
+/** 설정 한 줄. 버전 2에서 추가 */
+@Entity(tableName = "setting")
+data class SettingRow(
+    @PrimaryKey val id: Int,
+    val unit: String,
+    val restSec: Int,
+    val autoRest: Boolean,
+    val announceBest: Boolean,
+    val theme: String,
+    val textSize: String,
+    val barKg: Double,
+    val smithKg: Double?,
+    /** 쉼표로 이은 원판 */
+    val ownedKg: String,
+    val barLb: Double,
+    val smithLb: Double?,
+    val ownedLb: String,
+    val lastBackupAt: Long?,
+)
+
+/** 종목의 기본 휴식. 버전 2에서 추가 */
+@Entity(tableName = "exercise_rest")
+data class ExerciseRestRow(@PrimaryKey val exerciseId: String, val sec: Int)
+
 /** 입력한 글자 그대로의 값과 입력할 때의 중량 단위 */
 data class SetValue(val kind: String, val weight: String, val unit: String, val reps: String, val seconds: String) {
     fun toSet(id: String, done: Boolean = false, doneAt: Long? = null) =

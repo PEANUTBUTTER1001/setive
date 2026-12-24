@@ -3,7 +3,10 @@ package com.setive.core.designsystem
 import android.os.Build
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -14,6 +17,8 @@ import androidx.compose.ui.layout.AlignmentLine
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.PlatformTextStyle
@@ -35,9 +40,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.isUnspecified
 import com.setive.core.domain.workout.TextPart
 import com.setive.core.domain.workout.Tone
+import com.setive.core.domain.workout.next
+import com.setive.core.domain.workout.tone
 import kotlin.math.floor
 import kotlin.math.round
 import kotlin.math.roundToInt
@@ -133,7 +141,7 @@ internal fun AnnotatedString.keepWords(join: Boolean = Build.VERSION.SDK_INT < B
     fun mark(i: Int): Char? {
         val next = source.text.getOrNull(i + 1) ?: return null
         return when {
-            source.text[i] == '·' && next.isHangul -> SPLIT
+            source.text[i] == '·' && next.isHangul || source.text[i].isHangul && next == '·' -> SPLIT
             join && source.text[i].isHangul && !next.isWhitespace() -> JOIN
             else -> null
         }
@@ -162,8 +170,9 @@ fun Txt(
     maxLines: Int = Int.MAX_VALUE,
     beside: TextStyle? = null,
     dots: Dp? = null,
+    dotColor: Color = color,
 ) {
-    Txt(remember(text) { AnnotatedString(text) }, style, modifier, color, align, underline, maxLines, beside, dots)
+    Txt(remember(text) { AnnotatedString(text) }, style, modifier, color, align, underline, maxLines, beside, dots, dotColor)
 }
 
 /**
@@ -182,23 +191,60 @@ fun Txt(
     maxLines: Int = Int.MAX_VALUE,
     beside: TextStyle? = null,
     dots: Dp? = null,
+    dotColor: Color = color,
 ) {
     val number = style.fontFamily == Dinish
-    val content = remember(text, number) { (if (number) numberText(text) else text).keepWords() }
+    val marked = remember(text, number) { (if (number) numberText(text) else text).keepWords() }
+    var lone by remember(marked) { mutableStateOf(LoneSpaces()) }
+    val content = remember(marked, lone) { marked.withoutSpaces(lone.at) }
     val lines = remember { Lines() }
+    // Compose는 줄 높이를 점 단위로 올림. 줄이 많을 때 조금씩 늘어나지 않도록 가까운 값으로 맞춤
+    val lineHeight = with(LocalDensity.current) { if (style.lineHeight.isSpecified) style.lineHeight.toPx().roundToInt().toSp() else style.lineHeight }
     val underlineGap = 3.fixed
     BasicText(
         text = content,
         modifier = modifier
             .lineBox(style, beside, 1.fixed, lines)
             .then(if (underline) Modifier.drawBehind { lines.result?.let { drawUnderline(it, color, underlineGap.toPx()) } } else Modifier)
-            .then(if (dots != null) Modifier.dotted(color, dots) { lines.result } else Modifier),
-        onTextLayout = { lines.result = it },
-        style = style.merge(TextStyle(color = color, textAlign = align)),
+            .then(if (dots != null) Modifier.dotted(dotColor, dots) { lines.result } else Modifier),
+        onTextLayout = {
+            lines.result = it
+            lone = lone.next(it)
+        },
+        style = style.merge(TextStyle(color = color, textAlign = align, lineHeight = lineHeight)),
         maxLines = maxLines,
         softWrap = maxLines > 1,
         overflow = if (maxLines == 1) TextOverflow.Visible else TextOverflow.Clip,
     )
+}
+
+/**
+ * 낱말보다 좁은 자리에서는 글자마다 줄이 바뀌는데, 이때 홀로 한 줄을 차지해 빼야 하는 띄어쓰기의 자리.
+ * 폭이 [width]일 때만 맞으므로 폭이 달라지면 처음부터 다시 찾음.
+ * 띄어쓰기를 빼서 폭이 달라진 자리에서는 끝없이 되풀이하지 않도록 [keepAt] 폭의 글을 그대로 둠
+ */
+private data class LoneSpaces(val width: Int = -1, val at: List<Int> = emptyList(), val keepAt: Int = -1) {
+    fun next(result: TextLayoutResult): LoneSpaces {
+        val now = result.layoutInput.constraints.maxWidth
+        val text = result.layoutInput.text.text
+        if (at.isNotEmpty()) return if (now == width) this else LoneSpaces(keepAt = width)
+        if (now == keepAt || result.lineCount < 3) return this
+        val alone = (1 until result.lineCount - 1).map(result::getLineStart).filter { start -> text[start] == ' ' && result.getLineForOffset(start + 1) != result.getLineForOffset(start) }
+        return if (alone.isEmpty()) this else LoneSpaces(now, alone)
+    }
+}
+
+private fun AnnotatedString.withoutSpaces(spaces: List<Int>): AnnotatedString {
+    if (spaces.isEmpty()) return this
+    val source = this
+    return buildAnnotatedString {
+        var from = 0
+        spaces.forEach {
+            append(source.subSequence(from, it))
+            from = it + 1
+        }
+        append(source.subSequence(from, source.length))
+    }
 }
 
 /**

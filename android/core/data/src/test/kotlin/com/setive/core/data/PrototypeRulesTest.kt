@@ -1,6 +1,5 @@
 package com.setive.core.data
 
-import com.setive.core.data.prototype.FixedSettings
 import com.setive.core.data.prototype.MemoryRecords
 import com.setive.core.data.prototype.MemoryTimer
 import com.setive.core.data.prototype.PrototypeData
@@ -118,7 +117,7 @@ class PrototypeRulesTest {
         val store = MemoryRecords(seed.copy(routines = routines), library)
         val timer = MemoryTimer { clock }
         val messages = Messages()
-        val session = WorkoutSession(store, timer, FixedSettings(), messages) { clock }
+        val session = WorkoutSession(store, timer, messages) { clock }
         if (walk.get("start") == "free") session.startFree() else session.startRoutine(routines[walk.getInt("start")].id)
 
         val active = { (store.state.value as com.setive.core.domain.workout.RecordState.Ready).records.active!! }

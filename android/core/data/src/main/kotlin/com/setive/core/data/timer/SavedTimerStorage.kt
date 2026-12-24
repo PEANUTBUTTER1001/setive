@@ -63,11 +63,15 @@ class SavedTimerStorage @Inject constructor(@ApplicationContext private val cont
         autoWindow = prefs.getBoolean("autoWindow", false),
         windowHintSeen = prefs.getBoolean("windowHintSeen", false),
         notificationAsked = prefs.getBoolean("notificationAsked", false),
+        sound = prefs.getBoolean("sound", true),
+        vibration = prefs.getBoolean("vibration", true),
     )
 
     override fun saveOptions(options: TimerOptions) = prefs.edit(commit = true) {
         putBoolean("autoWindow", options.autoWindow)
         putBoolean("windowHintSeen", options.windowHintSeen)
         putBoolean("notificationAsked", options.notificationAsked)
+        putBoolean("sound", options.sound)
+        putBoolean("vibration", options.vibration)
     }
 }

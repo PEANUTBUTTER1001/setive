@@ -3,10 +3,12 @@ package com.setive.core.designsystem
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -28,6 +30,10 @@ fun WrapRow(
     vertical: Alignment.Vertical = Alignment.CenterVertically,
     /** 남는 폭을 칸 사이에 나눔 */
     spread: Boolean = false,
+    /** [vertical] 대신 글자의 밑줄 자리를 맞춤 */
+    baseline: Boolean = false,
+    /** 폭이 거의 꽉 차면 다음 줄로 내림 */
+    tight: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Layout(content, modifier) { measurables, constraints ->
@@ -41,8 +47,8 @@ fun WrapRow(
                 ?: growth?.fraction?.let { (max * it).roundToInt() }
                 ?: item.maxIntrinsicWidth(Constraints.Infinity)
             // 내용의 폭은 점 단위로 올림한 값이라, 칸마다 반 점까지는 넘쳐도 같은 줄에 둠
-            val slack = if (lines.isEmpty()) 0 else (lines.last().size + 1) / 2
-            if (lines.isEmpty() || used + between + basis > max + slack) {
+            val slack = if (lines.isEmpty() || tight) 0 else (lines.last().size + 1) / 2
+            if (lines.isEmpty() || constraints.hasBoundedWidth && used + between + basis > max + slack) {
                 lines += mutableListOf(item to basis)
                 used = basis
             } else {
@@ -65,7 +71,9 @@ fun WrapRow(
             }
             placeables to left
         }
-        val heights = rows.map { row -> row.first.maxOf { it.height } }
+        fun Placeable.ascent() = if (baseline) this[FirstBaseline] else 0
+        val ascents = rows.map { row -> row.first.maxOf { it.ascent() } }
+        val heights = rows.mapIndexed { i, row -> row.first.maxOf { it.height + if (baseline) ascents[i] - it.ascent() else 0 } }
         val content = rows.maxOfOrNull { row -> row.first.sumOf { it.width } + between * (row.first.size - 1) } ?: 0
         val width = if (fill) max else content.coerceIn(constraints.minWidth, max)
         // 줄이 많아도 반올림이 쌓이지 않게 줄 간격은 소수로 더함
@@ -78,7 +86,7 @@ fun WrapRow(
                 val free = if (spread && items.size > 1) max - items.sumOf { it.width } - between * (items.size - 1) else 0
                 var x = 0f
                 items.forEach {
-                    it.placeRelative(x.roundToInt(), y.roundToInt() + vertical.align(it.height, heights[i]))
+                    it.placeRelative(x.roundToInt(), y.roundToInt() + if (baseline) ascents[i] - it.ascent() else vertical.align(it.height, heights[i]))
                     x += it.width + between + free / (items.size - 1).coerceAtLeast(1).toFloat()
                 }
                 y += heights[i] + lineGap.toPx()

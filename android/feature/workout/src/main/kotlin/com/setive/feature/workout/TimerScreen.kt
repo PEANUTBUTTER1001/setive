@@ -30,6 +30,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.setive.core.designsystem.ButtonKind
+import com.setive.core.designsystem.DurationFields
 import com.setive.core.designsystem.Fit
 import com.setive.core.designsystem.Gutter
 import com.setive.core.designsystem.Icon
@@ -53,6 +54,7 @@ import com.setive.core.domain.timer.clockText
 import com.setive.core.domain.timer.durationText
 import com.setive.core.domain.timer.parseDuration
 import com.setive.core.domain.timer.timerBlocks
+import com.setive.core.domain.workout.settings
 import kotlinx.coroutines.delay
 
 /** 크게 보는 타이머. 따로 켠 타이머와 세트 휴식이 함께 씀 */

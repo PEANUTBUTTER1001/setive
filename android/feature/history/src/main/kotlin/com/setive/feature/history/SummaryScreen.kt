@@ -3,7 +3,6 @@ package com.setive.feature.history
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -151,7 +150,7 @@ private fun SumHero(workout: Workout, exercises: Exercises, unit: WeightUnit) {
             BodyMap(load, Modifier.padding(bottom = 0.5.rem).wrapContentWidth(Alignment.Start, unbounded = true).width(7.75.rem))
             text(Modifier.padding(bottom = 0.25.rem))
         } else {
-            BoxWithConstraints(Modifier.fillMaxWidth().padding(bottom = 0.25.rem).heightIn(min = 6.75.rem)) {
+            Box(Modifier.fillMaxWidth().padding(bottom = 0.25.rem).heightIn(min = 6.75.rem)) {
                 text(Modifier.fillMaxWidth(0.62f))
                 // 프로토타입처럼 오른쪽 위 모서리에서 1rem 떨어뜨림
                 BodyMap(load, Modifier.align(Alignment.TopEnd).offset(0.25.rem, (-0.25).rem).width(7.75.rem))

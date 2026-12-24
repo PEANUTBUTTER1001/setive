@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.setive.core.domain.Messages
-import com.setive.core.domain.settings.SettingsStore
 import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerController
 import com.setive.core.domain.workout.CheckResult
@@ -13,21 +12,26 @@ import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.RecordStore
 import com.setive.core.domain.workout.WorkoutSession
 import com.setive.core.domain.workout.anyDone
+import com.setive.core.domain.workout.changeSettings
 import com.setive.core.domain.workout.doneCount
 import com.setive.core.domain.workout.goalChanges
 import com.setive.core.domain.workout.item
 import com.setive.core.domain.workout.mainCount
 import com.setive.core.domain.workout.next
 import com.setive.core.domain.workout.ready
+import com.setive.core.domain.workout.settings
 import com.setive.core.domain.workout.weightText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,6 +41,12 @@ sealed interface Start {
     data object Free : Start
     data class Timer(val sec: Int) : Start
     data object Rest : Start
+
+    /** 지난 운동과 같은 구성 */
+    data class Repeat(val workoutId: String) : Start
+
+    /** 새 운동을 시작하는 일인지 */
+    val isWorkout get() = this is Routine || this is Free || this is Repeat
 }
 
 /** 화면 아래에서 올라오는 창 */
@@ -99,14 +109,13 @@ enum class Hint { Notification, Alarm }
 class WorkoutViewModel @Inject constructor(
     private val store: RecordStore,
     val timer: TimerController,
-    private val settingsStore: SettingsStore,
     val messages: Messages,
     val clock: Clock,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
-    val session = WorkoutSession(store, timer, settingsStore, messages, clock::millis)
+    val session = WorkoutSession(store, timer, messages, clock::millis)
     val records = store.state
-    val settings = settingsStore.settings
+    val settings = store.state.map { store.settings }.stateIn(viewModelScope, SharingStarted.Eagerly, store.settings)
     val sheet = MutableStateFlow<WorkoutSheet?>(null)
     val permissions = MutableStateFlow(TimerPermissions())
 
@@ -139,7 +148,7 @@ class WorkoutViewModel @Inject constructor(
     // 시작
 
     fun request(start: Start) {
-        val starting = start is Start.Routine || start is Start.Free
+        val starting = start.isWorkout
         val rest = timer.timer.value?.let { it.isLive && it.rest != null } == true
         when {
             starting && active != null -> sheet.value = WorkoutSheet.Busy(start)
@@ -177,11 +186,12 @@ class WorkoutViewModel @Inject constructor(
         when (start) {
             is Start.Routine -> session.startRoutine(start.id)
             Start.Free -> session.startFree()
+            is Start.Repeat -> session.repeat(start.workoutId)
             is Start.Timer -> timer.start(start.sec)
             Start.Rest -> session.startRest()
         }
         when (start) {
-            is Start.Routine, Start.Free -> send(WorkoutEvent.OpenWorkout)
+            is Start.Routine, Start.Free, is Start.Repeat -> send(WorkoutEvent.OpenWorkout)
             is Start.Timer -> send(WorkoutEvent.OpenTimer)
             Start.Rest -> Unit
         }
@@ -220,9 +230,7 @@ class WorkoutViewModel @Inject constructor(
         sheet.value = WorkoutSheet.Plates(itemId, set.id, set.weightText(settings.value.unit))
     }
 
-    fun setSmithBar(weight: Double?) = settingsStore.update {
-        it.copy(plates = it.plates + (it.unit to it.plateSetup.copy(smithBar = weight)))
-    }
+    fun setSmithBar(weight: Double?) = store.changeSettings { all -> all.withPlates(all.unit) { it.copy(smithBar = weight) } }
 
     /** 알림을 눌러 들어옴. 세트 휴식이면 쉬던 종목을, 따로 켠 타이머면 타이머를 보여 줌 */
     fun openFromNotification(rest: Boolean) {
@@ -293,12 +301,14 @@ private val Start.text
     get() = when (this) {
         is Start.Routine -> "routine:$id"
         Start.Free -> "free"
+        is Start.Repeat -> "repeat:$workoutId"
         is Start.Timer -> "timer:$sec"
         Start.Rest -> "rest"
     }
 
 private fun startOf(text: String): Start = when (text.substringBefore(':')) {
     "routine" -> Start.Routine(text.substringAfter(':'))
+    "repeat" -> Start.Repeat(text.substringAfter(':'))
     "timer" -> Start.Timer(text.substringAfter(':').toIntOrNull() ?: RestTimer.DEFAULT_SEC)
     "rest" -> Start.Rest
     else -> Start.Free

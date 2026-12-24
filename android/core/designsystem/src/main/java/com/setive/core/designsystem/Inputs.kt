@@ -33,9 +33,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -46,21 +46,29 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.offset
 import kotlinx.coroutines.delay
 
-/** 입력칸 위의 이름 */
+/** 입력칸 위의 이름. [note]는 옆에 작게 붙는 설명 */
 @Composable
-fun FieldLabel(text: String, modifier: Modifier = Modifier) {
-    Txt(text, textStyle(0.875, 600), modifier.padding(bottom = 0.375.rem))
+fun FieldLabel(text: String, modifier: Modifier = Modifier, note: String = "") {
+    val color = LocalColors.current.ink2
+    val label = buildAnnotatedString {
+        append(text)
+        if (note.isNotEmpty()) withStyle(SpanStyle(color = color, fontSize = 0.7292.remText)) { append(" $note") }
+    }
+    Txt(label, textStyle(0.875, 600), modifier.padding(bottom = 0.375.rem))
 }
 
 /** 입력칸 테두리와 바탕 */
@@ -268,17 +276,41 @@ fun FilterChips(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
     }
 }
 
+/** 여러 개를 함께 고르는 단추들 */
+@Composable
+fun ChoiceChips(labels: List<String>, selected: Set<Int>, onToggle: (Int) -> Unit, label: String, modifier: Modifier = Modifier) {
+    val colors = LocalColors.current
+    val shape = RoundedCornerShape(1.25.rem)
+    WrapRow(modifier.fillMaxWidth().semantics { contentDescription = label }.padding(vertical = 0.25.rem), gap = 0.375.rem, lineGap = 0.875.rem) {
+        labels.forEachIndexed { i, text ->
+            val on = i in selected
+            Box(
+                Modifier
+                    .pick(shape, on, role = Role.Checkbox) { onToggle(i) }
+                    .then(if (on) Modifier.background(colors.soft) else Modifier)
+                    .border(1.border, if (on) colors.cta else colors.control, shape)
+                    .widthIn(min = 3.rem)
+                    .heightIn(min = 2.25.rem)
+                    .padding(1.border)
+                    .padding(horizontal = 0.75.rem, vertical = 0.25.rem),
+                contentAlignment = Alignment.Center,
+            ) { Txt(text, textStyle(0.875, 600, 1.2), color = if (on) colors.cta else colors.ink, align = TextAlign.Center) }
+        }
+    }
+}
+
 class Segment(val label: String, val icon: SetiveIcon? = null, val iconColor: Color? = null, val enabled: Boolean = true)
 
-/** 옅은 홈 안에 선택지를 두고 고른 칸만 떠오르게 표시. [full]이면 폭을 채움 */
+/** 옅은 홈 안에 선택지를 두고 고른 칸만 떠오르게 표시. [full]이면 폭을 채우고, [small]이면 제목 옆에 놓는 크기 */
 @Composable
-fun Segments(items: List<Segment>, selected: Int, onSelect: (Int) -> Unit, label: String, modifier: Modifier = Modifier, full: Boolean = false) {
+fun Segments(items: List<Segment>, selected: Int, onSelect: (Int) -> Unit, label: String, modifier: Modifier = Modifier, full: Boolean = false, small: Boolean = false) {
     val colors = LocalColors.current
     val shape = RoundedCornerShape((Radius.medium - 3).fixed)
     val tiny = LocalFit.current == Fit.Tiny
     WrapRow(
         modifier
             .then(if (full) Modifier.fillMaxWidth() else Modifier)
+            .padding(top = if (tiny && small) 0.25.rem else 0.rem)
             .background(colors.sunken, RoundedCornerShape(Radius.medium.fixed))
             .selectableGroup()
             .semantics { contentDescription = label }
@@ -293,15 +325,15 @@ fun Segments(items: List<Segment>, selected: Int, onSelect: (Int) -> Unit, label
                     .alpha(if (item.enabled) 1f else 0.45f)
                     .pick(shape, on, item.enabled) { onSelect(i) }
                     .then(if (on) Modifier.background(colors.surface).border(1.border, colors.control, shape) else Modifier)
-                    .widthIn(min = if (tiny) 0.rem else 3.rem)
+                    .widthIn(min = if (tiny || small) 0.rem else 3.rem)
                     .heightIn(min = 2.25.rem)
                     .padding(1.fixed)
-                    .padding(horizontal = if (tiny) 0.25.rem else 0.75.rem, vertical = 0.25.rem),
+                    .padding(horizontal = if (small) 0.625.rem else if (tiny) 0.25.rem else 0.75.rem, vertical = 0.25.rem),
                 horizontalArrangement = Arrangement.spacedBy(0.25.rem, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 if (item.icon != null) Icon(item.icon, item.iconColor ?: if (on) colors.cta else colors.ink2, size = 1.125.rem)
-                Txt(item.label, textStyle(1.0, if (on) 800 else 600), color = if (on) colors.cta else colors.ink2, maxLines = 1)
+                Txt(item.label, textStyle(if (small) 0.875 else 1.0, if (on) 800 else 600), color = if (on) colors.cta else colors.ink2, maxLines = 1)
             }
         }
     }

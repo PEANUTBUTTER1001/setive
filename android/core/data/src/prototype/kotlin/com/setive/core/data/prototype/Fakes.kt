@@ -1,7 +1,5 @@
 package com.setive.core.data.prototype
 
-import com.setive.core.domain.settings.Settings
-import com.setive.core.domain.settings.SettingsStore
 import com.setive.core.domain.timer.RestLabel
 import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerController
@@ -29,14 +27,10 @@ class MemoryRecords(records: Records, private val library: Library) : RecordStor
         return !failing
     }
 
+    override suspend fun wipe() = commit { Records() }
     override suspend fun retrySave() = commit { it }
     override suspend fun retryLoad() = false
     override fun closeProblem() = state.update { (it as RecordState.Ready).copy(problem = null) }
-}
-
-class FixedSettings(settings: Settings = Settings()) : SettingsStore {
-    override val settings = MutableStateFlow(settings)
-    override fun update(change: (Settings) -> Settings) = settings.update(change)
 }
 
 /** 알람과 알림 없이 상태만 바뀌는 타이머 */

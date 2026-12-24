@@ -80,7 +80,7 @@ object ScreenComparison {
                 val raw = layout.layoutInput.text.text.substring(start, end)
                 if (raw.isBlank()) return@mapNotNull null
                 TextLine(
-                    raw.replace(Regex("[\u200B\u2060]"), "").trim(),
+                    raw.replace(Regex("[\u200B\u2060\u00A0]"), "").trim(),
                     (origin.x + layout.getLineLeft(i)) / PX,
                     (origin.x + layout.getBoundingBox(end - 1).right) / PX,
                     (origin.y + layout.getLineBaseline(i)) / PX,

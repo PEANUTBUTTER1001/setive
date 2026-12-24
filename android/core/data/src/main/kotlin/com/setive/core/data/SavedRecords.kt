@@ -113,6 +113,14 @@ class SavedRecords(
         (state.value as? RecordState.Ready)?.problem == null
     }
 
+    override suspend fun wipe(): Boolean = withContext(io) {
+        if (saved == null) load()
+        if (saved == null || !commit { Records() }) return@withContext false
+        file.deleteKept()
+        state.update { if (it is RecordState.Ready) it.copy(problem = null) else it }
+        true
+    }
+
     override fun closeProblem() {
         scope.launch { closeDamaged() }
     }

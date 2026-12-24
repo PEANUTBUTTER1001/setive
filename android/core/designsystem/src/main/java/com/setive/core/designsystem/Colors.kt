@@ -3,6 +3,7 @@ package com.setive.core.designsystem
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import com.setive.core.domain.workout.Tone
 
 /** 프로토타입 `style.css`의 색 */
 @Immutable
@@ -182,3 +183,17 @@ internal fun SetiveColors.onHero() = copy(
     map3 = Color(0xFF6F8DF5),
     map4 = Color(0xFFA9BCFF),
 )
+
+/** 강조하지 않는 막대의 색 */
+fun SetiveColors.softened(color: Color): Color {
+    fun mix(a: Float, b: Float) = a * 0.72f + b * 0.28f
+    return Color(mix(color.red, background.red), mix(color.green, background.green), mix(color.blue, background.blue))
+}
+
+fun SetiveColors.of(tone: Tone): Color = when (tone) {
+    Tone.Plain -> ink
+    Tone.Weight -> weight
+    Tone.Reps -> reps
+    Tone.Time -> time
+    Tone.Done -> done
+}

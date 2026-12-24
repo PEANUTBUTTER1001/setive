@@ -1,10 +1,8 @@
 package com.setive.core.data
 
-import com.setive.core.data.prototype.FixedSettings
 import com.setive.core.data.prototype.MemoryRecords
 import com.setive.core.data.prototype.MemoryTimer
 import com.setive.core.domain.Messages
-import com.setive.core.domain.settings.Settings
 import com.setive.core.domain.timer.TimerStatus
 import com.setive.core.domain.workout.CheckResult
 import com.setive.core.domain.workout.RecordState
@@ -18,6 +16,7 @@ import com.setive.core.domain.workout.Workout
 import com.setive.core.domain.workout.WorkoutSession
 import com.setive.core.domain.workout.WorkoutSet
 import com.setive.core.domain.workout.bestsOf
+import com.setive.core.domain.workout.changeSettings
 import com.setive.core.domain.workout.next
 import com.setive.core.domain.workout.totals
 import kotlinx.coroutines.runBlocking
@@ -34,13 +33,12 @@ class WorkoutScenarioTest {
     private val library = builtInLibrary()
     private val timer = MemoryTimer { clock }
     private val messages = Messages()
-    private val settings = FixedSettings()
     private val bench = "e0"
     private val row = library.exercises.first { it.name == "바벨 로우" }.id
 
     private val routine = Routine("r", "상체", listOf(item("a", bench, 3, "60", "8"), item("b", row, 2, "50", "10")))
     private val store = MemoryRecords(Records(routines = listOf(routine)), library)
-    private val session = WorkoutSession(store, timer, settings, messages) { clock }
+    private val session = WorkoutSession(store, timer, messages) { clock }
 
     private val state get() = store.state.value as RecordState.Ready
     private val active get() = state.records.active!!
@@ -266,7 +264,7 @@ class WorkoutScenarioTest {
 
     @Test
     fun withoutAutoRestTheTimerIsLeftAlone() {
-        settings.settings.value = Settings(autoRest = false)
+        store.changeSettings { it.copy(autoRest = false) }
         session.startRoutine("r")
         assertEquals(CheckResult.Done, check(0))
         assertNull(resting)

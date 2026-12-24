@@ -42,4 +42,7 @@ data class TimerOptions(
     val windowHintSeen: Boolean = false,
     /** 알림 권한을 이미 물어봄 */
     val notificationAsked: Boolean = false,
+    /** 휴식이 끝나면 소리와 진동으로 알림. 앱이 꺼진 채 알람이 울려도 바로 읽도록 타이머와 함께 저장 */
+    val sound: Boolean = true,
+    val vibration: Boolean = true,
 )

@@ -47,7 +47,7 @@ fun StarterRows(starters: List<Starter>, exercises: Exercises, onOpen: (Starter)
 
 /** 기본 루틴의 내용을 보고 추가하는 화면 */
 @Composable
-fun StarterScreen(starter: Starter, exercises: Exercises, onBack: () -> Unit, onExercise: () -> Unit, onAdd: () -> Unit) {
+fun StarterScreen(starter: Starter, exercises: Exercises, onBack: () -> Unit, onExercise: (String) -> Unit, onAdd: () -> Unit) {
     val colors = LocalColors.current
     Column(Modifier.fillMaxSize()) {
         TopBar(starter.name, onBack)
@@ -62,7 +62,7 @@ fun StarterScreen(starter: Starter, exercises: Exercises, onBack: () -> Unit, on
                         if (exercise.type.hasTime) colored(durationText(item.amount), colors.time) else colored("${item.amount}회", colors.reps)
                     }
                     PictureRow(
-                        exercise.name, note, onExercise,
+                        exercise.name, note, { onExercise(exercise.id) },
                         picture = { FigureFrame { MotionFigure(exercise.figure()) } },
                         trailing = { Icon(SetiveIcon.Right, colors.ink, Modifier.outdent()) },
                     )

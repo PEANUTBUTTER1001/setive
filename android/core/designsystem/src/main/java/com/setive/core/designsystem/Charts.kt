@@ -162,20 +162,24 @@ fun SetBars(bars: List<SetBar>, modifier: Modifier = Modifier) {
     WrapRow(modifier, gap = 0.5.rem, vertical = Alignment.Bottom) {
         bars.forEach { bar ->
             Column(Modifier.width(4.5.rem)) {
-                if (bar.kind != null) Txt(bar.kind, textStyle(0.75, lineHeight = 1.2), Modifier.padding(bottom = 0.125.rem), color = colors.ink2)
+                if (bar.kind != null) Txt(bar.kind, textStyle(0.75, lineHeight = 1.2), Modifier, color = colors.ink2)
                 val radius = 3.fixed
                 val line = 1.fixed
                 val dash = 2.fixed
+                val barHeight = 2.75.rem
+                // 여백까지 한 번에 반올림해 줄이 많아도 높이가 밀리지 않게 함
+                val above = if (bar.kind != null) 0.125.rem else 0.rem
                 Spacer(
-                    Modifier.fillMaxWidth().padding(bottom = 0.25.rem).height(2.75.rem).drawBehind {
-                        val height = size.height - line.toPx()
+                    Modifier.fillMaxWidth().height(above + barHeight + 0.25.rem).drawBehind {
+                        val top = above.toPx()
+                        val height = barHeight.toPx() - line.toPx()
                         val h = height * bar.value.coerceAtLeast(0.04f)
                         val r = CornerRadius(radius.toPx())
-                        drawPath(Path().apply { addRoundRect(RoundRect(0f, height - h, size.width, height, r, r)) }, colors.done, alpha = if (bar.kind == null) 1f else 0.55f)
-                        drawRect(colors.control, Offset(0f, height), Size(size.width, line.toPx()))
+                        drawPath(Path().apply { addRoundRect(RoundRect(0f, top + height - h, size.width, top + height, r, r)) }, colors.done, alpha = if (bar.kind == null) 1f else 0.55f)
+                        drawRect(colors.control, Offset(0f, top + height), Size(size.width, line.toPx()))
                         if (bar.previous != null) {
                             val w = dash.toPx()
-                            val y = height * (1 - bar.previous) - w / 2
+                            val y = top + height * (1 - bar.previous) - w / 2
                             // 양 끝에서 선이 끝나도록 사이 간격을 맞춤
                             val length = size.width + w * 2
                             val on = w * 3
