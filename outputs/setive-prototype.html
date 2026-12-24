@@ -1976,7 +1976,7 @@ function trend(p,o,val,txt,short,label,c='d'){
 function vStats(){
   const p=UI.sp,o=UI.so,[a,b]=span(p,o),R=agg(a,b),pr=span(p,o+1),part=!o&&p!=='day',now=Date.now();
   const Q=agg(pr[0],part?Math.min(pr[1],pr[0]+now-a):pr[1]),m=UI.sm,cw=part?SP[p].one+' 이맘때':SP[p].cmp;
-  const df=(x,y,f)=>x===y?`${cw}와 같음`:`${cw}보다 <span style="white-space:nowrap">${x>y?C('d','▲ '+f(x-y)):'▼ '+f(y-x)}</span>`;
+  const df=(x,y,f)=>x===y?`${cw}${/[날달]$/.test(cw)?'과':'와'} 같음`:`${cw}보다 <span style="white-space:nowrap">${x>y?C('d','▲ '+f(x-y)):'▼ '+f(y-x)}</span>`;
   const cell=(t,v,d,c)=>`<div><dt>${t}</dt><dd class="c${c}">${v}</dd><dd class="df">${d}</dd></div>`,cm=v=>v.toLocaleString();
   const ps=PARTS.filter(k=>R.parts[k]).sort((x,y)=>R.parts[y].main-R.parts[x].main||R.parts[y].sub-R.parts[x].sub),mx=Math.max(1,...ps.map(k=>R.parts[k].main+R.parts[k].sub)),none=PARTS.filter(k=>!R.parts[k]);
   return`<div class="seg w" role="group" aria-label="기간 단위">${Object.entries(SP).map(([k,v])=>`<button aria-pressed="${k===p}" ${A('sPer',k)}>${v.l}</button>`).join('')}</div>

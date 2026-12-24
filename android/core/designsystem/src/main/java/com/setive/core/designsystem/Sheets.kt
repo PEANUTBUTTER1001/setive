@@ -30,7 +30,7 @@ class SheetChoice(val label: String, val kind: ButtonKind = ButtonKind.Primary, 
 @Composable
 fun ConfirmSheet(title: String, body: String?, onDismiss: () -> Unit, vararg choices: SheetChoice) {
     BottomSheet(title, onDismiss, body = body) {
-        SheetActions { choices.forEach { SetiveButton(it.label, it.act, Modifier.fillMaxWidth(), it.kind) } }
+        SheetActions(if (body == null) 0.875.rem else 1.25.rem) { choices.forEach { SetiveButton(it.label, it.act, Modifier.fillMaxWidth(), it.kind) } }
     }
 }
 

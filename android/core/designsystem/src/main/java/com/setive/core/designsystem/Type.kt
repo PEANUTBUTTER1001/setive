@@ -134,14 +134,14 @@ private val Char.isHangul get() = this in '가'..'힣'
 
 /**
  * 낱말 단위로 줄을 바꾸도록 보이지 않는 표시를 넣음.
- * 가운뎃점으로 이은 이름은 점 뒤에서 나눌 수 있게 하고, 낱말 단위 줄바꿈이 없는 Android 12 이하에서는 낱말 안을 붙임
+ * 가운뎃점으로 이은 이름과 줄표로 이은 시각은 그 뒤에서 나눌 수 있게 하고, 낱말 단위 줄바꿈이 없는 Android 12 이하에서는 낱말 안을 붙임
  */
 internal fun AnnotatedString.keepWords(join: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU): AnnotatedString {
     val source = this
     fun mark(i: Int): Char? {
         val next = source.text.getOrNull(i + 1) ?: return null
         return when {
-            source.text[i] == '·' && next.isHangul || source.text[i].isHangul && next == '·' -> SPLIT
+            source.text[i] == '·' && next.isHangul || source.text[i].isHangul && next == '·' || source.text[i] == '–' && next.isDigit() -> SPLIT
             join && source.text[i].isHangul && !next.isWhitespace() -> JOIN
             else -> null
         }

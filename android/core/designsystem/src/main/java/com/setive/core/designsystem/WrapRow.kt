@@ -30,6 +30,8 @@ fun WrapRow(
     vertical: Alignment.Vertical = Alignment.CenterVertically,
     /** 남는 폭을 칸 사이에 나눔 */
     spread: Boolean = false,
+    /** 줄마다 가운데에 모음 */
+    center: Boolean = false,
     /** [vertical] 대신 글자의 밑줄 자리를 맞춤 */
     baseline: Boolean = false,
     /** 폭이 거의 꽉 차면 다음 줄로 내림 */
@@ -84,7 +86,7 @@ fun WrapRow(
             var y = (height - heights.sum() - lineGaps) / 2
             rows.forEachIndexed { i, (items, _) ->
                 val free = if (spread && items.size > 1) max - items.sumOf { it.width } - between * (items.size - 1) else 0
-                var x = 0f
+                var x = if (center) (width - items.sumOf { it.width } - between * (items.size - 1)) / 2f else 0f
                 items.forEach {
                     it.placeRelative(x.roundToInt(), y.roundToInt() + if (baseline) ascents[i] - it.ascent() else vertical.align(it.height, heights[i]))
                     x += it.width + between + free / (items.size - 1).coerceAtLeast(1).toFloat()

@@ -51,15 +51,21 @@ import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.RecordStore
 import com.setive.core.domain.workout.Routine
 import com.setive.core.domain.workout.Starter
+import com.setive.core.domain.workout.Workout
+import com.setive.core.domain.workout.dayOf
 import com.setive.core.domain.workout.newId
-import com.setive.core.domain.workout.settings
+import com.setive.core.domain.workout.ready
+import com.setive.core.domain.workout.toRoutine
 import com.setive.feature.exercise.ExerciseFormScreen
 import com.setive.feature.exercise.ExerciseScreen
 import com.setive.feature.exercise.MyExercisesScreen
 import com.setive.feature.exercise.PickExercisesScreen
 import com.setive.feature.exercise.draft
 import com.setive.feature.exercise.newExerciseDraft
-import com.setive.feature.history.SummaryScreen
+import com.setive.feature.history.RecordEditScreen
+import com.setive.feature.history.RecordScreen
+import com.setive.feature.history.RecordsScreen
+import com.setive.feature.history.RecordsView
 import com.setive.feature.routine.RoutineEditScreen
 import com.setive.feature.routine.RoutinesScreen
 import com.setive.feature.routine.StarterRows
@@ -85,7 +91,10 @@ private object Route {
     const val WORKOUT = "workout"
     const val TIMER = "timer"
     const val STARTER = "starter:"
+    /** 방금 끝낸 운동 */
     const val SUMMARY = "summary:"
+    const val RECORD = "record:"
+    const val EDIT_RECORD = "record-edit:"
 
     /** 종목 고르기. 고른 종목은 바로 아래에 쌓인 화면으로 */
     const val PICK = "pick"
@@ -98,6 +107,9 @@ private object Route {
     const val EDIT_EXERCISE = "exercise-edit:"
     const val NEW_ROUTINE = "routine-new"
     const val EDIT_ROUTINE = "routine-edit:"
+
+    /** 운동 기록을 옮긴 새 루틴 */
+    const val RECORD_ROUTINE = "routine-from:"
 }
 
 private object Tab {
@@ -128,6 +140,7 @@ fun SetiveScreen(
     navigationBar: WindowInsets = WindowInsets.navigationBars,
     startTab: Int = Tab.HOME,
     routes: List<String> = emptyList(),
+    startRecords: RecordsView = RecordsView(),
 ) {
     val messages = workouts.messages
     val editor = remember(store, messages) { RecordEditor(store, messages, workouts.clock::millis) }
@@ -142,6 +155,8 @@ fun SetiveScreen(
     var picked by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var created by rememberSaveable { mutableStateOf<String?>(null) }
     var search by rememberSaveable { mutableStateOf(listOf("", "", "")) }
+
+    var recordsView by rememberSaveable(stateSaver = RecordsView.Saver) { mutableStateOf(startRecords) }
 
     /** 저장하지 않은 내용이 있는 화면 */
     var unsaved by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -163,6 +178,7 @@ fun SetiveScreen(
     val home = { showTab(Tab.HOME) }
     val openTimer = { push(Route.TIMER) }
     val openExercise = { id: String -> push(Route.EXERCISE + id) }
+    val openRecord = { id: String -> push(Route.RECORD + id) }
     val newExercise = { part: BodyPart?, equipment: Equipment?, name: String ->
         search = listOf(part?.name.orEmpty(), equipment?.name.orEmpty(), name)
         push(Route.NEW_EXERCISE)
@@ -177,7 +193,10 @@ fun SetiveScreen(
                 WorkoutEvent.OpenWorkout -> leave { show(listOf(Route.WORKOUT)) }
                 WorkoutEvent.OpenTimer -> if (stack.lastOrNull() != Route.TIMER) show(stack + Route.TIMER)
                 WorkoutEvent.OpenHome -> home()
-                is WorkoutEvent.Finished -> show(listOf(Route.SUMMARY + it.workoutId))
+                is WorkoutEvent.Finished -> {
+                    store.ready?.records?.workouts?.firstOrNull { workout -> workout.id == it.workoutId }?.let { workout -> recordsView = recordsView.ofDay(dayOf(workout.startAt)) }
+                    show(listOf(Route.SUMMARY + it.workoutId))
+                }
             }
         }
     }
@@ -201,10 +220,13 @@ fun SetiveScreen(
             starters = { Starters() },
             loadNotice = loadNotice,
             onHelp = messages::notReady,
-            onWeek = messages::notReady,
+            onWeek = {
+                recordsView = recordsView.thisWeek()
+                showTab(Tab.RECORDS)
+            },
             onRoutine = { push(Route.EDIT_ROUTINE + it) },
-            onRecords = messages::notReady,
-            onRecord = { messages.notReady() },
+            onRecords = { showTab(Tab.RECORDS) },
+            onRecord = openRecord,
         )
 
         @Composable
@@ -220,13 +242,26 @@ fun SetiveScreen(
         )
 
         @Composable
+        fun Records() = RecordsScreen(ready, recordsView, { recordsView = it }, today, workouts.clock::millis, openRecord, openExercise, home)
+
+        @Composable
+        fun Record(workout: Workout, fresh: Boolean) = RecordScreen(
+            workout, fresh, ready, editor,
+            onEdit = { push(Route.EDIT_RECORD + workout.id) },
+            onRepeat = { workouts.request(Start.Repeat(workout.id)) },
+            onSaveRoutine = { push(Route.RECORD_ROUTINE + workout.id) },
+            onDeleted = pop,
+            onBack = if (fresh) home else pop,
+        )
+
+        @Composable
         fun PickExercises(onAdd: ((List<String>) -> Unit)?, part: BodyPart? = null) = PickExercisesScreen(
             ready.exercises.visible, pop, onAdd, openExercise, newExercise, part, created, onCreatedUsed = { created = null },
         )
 
         @Composable
-        fun EditRoutine(start: Routine, isNew: Boolean) = RoutineEditScreen(
-            start, isNew, imported = false, ready, editor, format, messages, picked,
+        fun EditRoutine(start: Routine, isNew: Boolean, imported: Boolean = false) = RoutineEditScreen(
+            start, isNew, imported, ready, editor, format, messages, picked,
             onPickedUsed = { picked = emptyList() },
             onPickExercises = { push(Route.PICK) },
             onUnsaved = markUnsaved,
@@ -252,7 +287,7 @@ fun SetiveScreen(
             val exercise = (route.after(Route.EXERCISE) ?: route.after(Route.EDIT_EXERCISE))?.let { ready.exercises[it] }
             val routine = route.after(Route.EDIT_ROUTINE)?.let { id -> records.routines.firstOrNull { it.id == id } }
             val starter = route.after(Route.STARTER)?.let { id -> starters.firstOrNull { it.id == id } }
-            val finished = route.after(Route.SUMMARY)?.let { id -> records.workouts.firstOrNull { it.id == id } }
+            val record = listOf(Route.SUMMARY, Route.RECORD, Route.EDIT_RECORD, Route.RECORD_ROUTINE).firstNotNullOfOrNull(route::after)?.let { id -> records.workouts.firstOrNull { it.id == id } }
             when {
                 route == Route.TIMER -> TimerScreen(workouts, phone, pop)
                 route == Route.WORKOUT && active != null -> WorkoutScreen(
@@ -289,14 +324,23 @@ fun SetiveScreen(
                 exercise != null -> ExerciseScreen(
                     exercise, ready, editor, today,
                     onEdit = { push(Route.EDIT_EXERCISE + exercise.id) },
-                    onRecord = { messages.notReady() },
+                    onRecord = openRecord,
                     onBack = pop,
                 )
                 starter != null -> StarterScreen(starter, ready.exercises, pop, openExercise) {
                     editor.addStarter(starter)
                     showTab(Tab.ROUTINES)
                 }
-                finished != null -> SummaryScreen(finished, records.workouts, ready.exercises, records.settings.unit, home, messages::notReady)
+                record != null && route.startsWith(Route.RECORD_ROUTINE) -> EditRoutine(remember { record.toRoutine() }, isNew = true, imported = true)
+                record != null && route.startsWith(Route.EDIT_RECORD) -> RecordEditScreen(
+                    record, ready, editor, format, picked,
+                    onPickedUsed = { picked = emptyList() },
+                    onPickExercises = { push(Route.PICK) },
+                    onUnsaved = markUnsaved,
+                    onDeleted = { show(stack.dropLast(2)) },
+                    onBack = pop,
+                )
+                record != null -> Record(record, fresh = route.startsWith(Route.SUMMARY))
                 // 운동을 막 끝냈으면 요약으로 넘어가는 중. 그대로 남아 있으면 홈으로
                 else -> LaunchedEffect(Unit) {
                     delay(300)
@@ -311,7 +355,12 @@ fun SetiveScreen(
                     Column(Modifier.fillMaxSize()) {
                         if (route != Route.WORKOUT) saveNotice()
                         holder.SaveableStateProvider(route ?: "tab$tab") {
-                            if (route != null) Body(route) else if (tab == Tab.ROUTINES) Routines() else Home()
+                            when {
+                                route != null -> Body(route)
+                                tab == Tab.ROUTINES -> Routines()
+                                tab == Tab.RECORDS -> Records()
+                                else -> Home()
+                            }
                         }
                     }
                     Message(messages, Modifier.align(Alignment.BottomCenter))
@@ -324,7 +373,7 @@ fun SetiveScreen(
                     }
                 }
                 if (route == null) {
-                    TabBar(tabs, tab, { if (it > Tab.ROUTINES) messages.notReady() else if (it != tab) showTab(it) }, insets = navigationBar)
+                    TabBar(tabs, tab, { if (it > Tab.RECORDS) messages.notReady() else if (it != tab) showTab(it) }, insets = navigationBar)
                 } else {
                     Spacer(Modifier.fillMaxWidth().windowInsetsBottomHeight(navigationBar.union(WindowInsets.ime)))
                 }
@@ -337,7 +386,7 @@ fun SetiveScreen(
 }
 
 /** 진행 중인 운동과 휴식을 아래에 보여 주는 화면인지 */
-private val String.hasDock get() = this == Route.MY_EXERCISES || startsWith(Route.EXERCISE) || startsWith(Route.SUMMARY)
+private val String.hasDock get() = this == Route.MY_EXERCISES || startsWith(Route.EXERCISE) || startsWith(Route.SUMMARY) || startsWith(Route.RECORD)
 
 /** 화면 아래의 짧은 안내. 시간이 지나면 사라짐 */
 @Composable

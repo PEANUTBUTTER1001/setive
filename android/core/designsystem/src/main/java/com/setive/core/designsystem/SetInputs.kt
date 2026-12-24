@@ -93,6 +93,8 @@ fun SetValueInput(
     onChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     error: SetError? = null,
+    /** 값이 바뀔 때마다 오류가 난 칸으로 커서를 옮김. 없으면 옮기지 않음 */
+    focusError: Any? = error,
     /** 지금 할 세트 */
     highlighted: Boolean = false,
     /** 쓰지 않는 동안 글자를 오른쪽에 붙임 */
@@ -103,7 +105,7 @@ fun SetValueInput(
     val colors = LocalColors.current
     val requester = remember { FocusRequester() }
     val bad = error?.field == field
-    LaunchedEffect(error) { if (bad) requester.requestFocus() }
+    LaunchedEffect(focusError) { if (bad && focusError != null) requester.requestFocus() }
     val value = when (field) {
         SetField.Weight -> set.weightInput(unit)
         SetField.Reps -> set.reps
@@ -159,14 +161,15 @@ fun SetEditRow(
     removeLabel: String,
     canRemove: Boolean = true,
     error: SetError? = null,
+    focusError: Any? = error,
 ) {
     val colors = LocalColors.current
     val focus = LocalFocusManager.current
-    WrapRow(Modifier.fillMaxWidth().padding(vertical = 0.25.rem), gap = 0.5.rem, tight = true) {
+    WrapRow(Modifier.fillMaxWidth().rowPadding(0.25.rem), gap = 0.5.rem, tight = true) {
         SetNumberButton(slot, set.isMain, if (set.isMain) colors.ink else colors.ink2, 2.75.rem, "${slot.name} 종류 바꾸기", onKind)
         type.fields.forEach { field ->
             SetValueInput(
-                set, field, type, unit, slot.name, { onChange(field, it) }, Modifier.grow(basis = 4.75.rem), error,
+                set, field, type, unit, slot.name, { onChange(field, it) }, Modifier.grow(basis = 4.75.rem), error, focusError,
                 right = true, rightPadding = 0.25.rem, onDone = focus::clearFocus,
             )
             Txt(field.unitLabel(unit), textStyle(), Modifier.semantics { hideFromAccessibility() }, maxLines = 1)

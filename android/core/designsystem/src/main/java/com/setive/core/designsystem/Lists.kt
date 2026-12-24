@@ -37,12 +37,21 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import com.setive.core.domain.workout.Exercises
+import com.setive.core.domain.workout.WeightUnit
+import com.setive.core.domain.workout.Workout
+import com.setive.core.domain.workout.dateText
+import com.setive.core.domain.workout.dayOf
+import com.setive.core.domain.workout.lengthText
+import com.setive.core.domain.workout.setSizes
+import com.setive.core.domain.workout.totals
 import kotlin.math.roundToInt
 
 /** 아이콘이나 글자의 끝을 다른 내용의 끝에 맞추려고 안쪽 여백만큼 밖으로 내보냄 */
@@ -50,6 +59,14 @@ fun Modifier.outdent(end: Dp = 0.4375.rem, start: Dp = 0.rem): Modifier = layout
     val out = end.roundToPx() + start.roundToPx()
     val item = measurable.measure(constraints.offset(horizontal = out))
     layout(item.width - out, item.height) { item.placeRelative(-start.roundToPx(), 0) }
+}
+
+/** 되풀이되는 줄의 위아래 여백. 위와 아래를 따로 반올림하면 줄마다 오차가 쌓이므로 합을 한 번만 반올림함 */
+fun Modifier.rowPadding(vertical: Dp): Modifier = layout { measurable, constraints ->
+    val top = vertical.roundToPx()
+    val both = (vertical * 2).roundToPx()
+    val item = measurable.measure(constraints.offset(vertical = -both))
+    layout(item.width, item.height + both) { item.placeRelative(0, top) }
 }
 
 /** 묶음 제목 */
@@ -342,6 +359,19 @@ fun FigureFrame(modifier: Modifier = Modifier, wide: Boolean = false, content: @
             .padding(0.25.rem),
         propagateMinConstraints = true,
     ) { content() }
+}
+
+/** 지난 운동 한 개의 날짜, 시간, 세트와 세트별 막대 */
+@Composable
+fun RecordRow(workout: Workout, exercises: Exercises, unit: WeightUnit, onClick: () -> Unit) {
+    val colors = LocalColors.current
+    val note = buildAnnotatedString {
+        append(dateText(dayOf(workout.startAt)) + " · ")
+        colored(lengthText(workout.durationMs), colors.time)
+        append(" · ")
+        colored("${workout.totals(exercises, unit).sets}세트", colors.done)
+    }
+    RecordRow(workout.name, note, workout.setSizes(exercises), onClick)
 }
 
 /** 지난 운동 한 개. [groups]는 종목마다 세트 기록의 크기(0~1) */

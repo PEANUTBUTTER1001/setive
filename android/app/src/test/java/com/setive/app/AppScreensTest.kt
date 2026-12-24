@@ -51,6 +51,7 @@ abstract class AppScreenTest private constructor(private val scene: String, case
                 onNode(hasSetTextAction()).performTextInput("벤치")
                 pickPart("유산소")
             }
+            "record-error" -> onNodeWithText("저장").performClick()
             "routine-error", "exform-error" -> onNodeWithText(if (scene == "routine-error") "저장" else "만들기").performClick()
             "exercise-volume" -> {
                 onNodeWithText("전체").performScrollTo().performClick()
@@ -84,8 +85,11 @@ abstract class AppScreenTest private constructor(private val scene: String, case
 
     // 한 줄보다 긴 낱말을 나눌 때 프로토타입은 물음표만 다음 줄에 남기고, 앱은 앞 글자와 함께 내림
     override fun known(case: Case): Set<String> {
-        val word = mapOf("sheet-finish" to "끝내시겠습니", "sheet-leave" to "나가시겠습니")[scene]
-        if (word == null || case.width != 320 || case.font != 200) return emptySet()
+        val (word, width) = mapOf(
+            "sheet-finish" to ("끝내시겠습니" to 320), "sheet-leave" to ("나가시겠습니" to 320),
+            "sheet-record-delete" to ("삭제하시겠습니" to 360), "sheet-record-discard" to ("버리시겠습니" to 320),
+        )[scene] ?: return emptySet()
+        if (case.width != width || case.font != 200) return emptySet()
         return setOf("글자 없음: \"${word}까\"", "글자 없음: \"?\"", "남는 글자: \"$word\"", "남는 글자: \"까?\"")
     }
 
@@ -160,4 +164,14 @@ class ExerciseFormTest(scene: String, case: Case) : AppScreenTest(scene, case) {
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class EditSheetsTest(scene: String, case: Case) : AppScreenTest(scene, case) {
     companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("sheet-routine", "sheet-kind", "sheet-exercise", "sheet-exrest", "sheet-default-rest", "sheet-leave") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class RecordsScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("calendar", "calendar-day", "calendar-empty", "stats-day", "stats-week", "stats-month", "stats-empty") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class RecordScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("record", "record-edit", "record-error", "sheet-record", "sheet-record-delete", "sheet-record-discard") }
 }

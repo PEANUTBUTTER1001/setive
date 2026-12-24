@@ -81,10 +81,8 @@ import com.setive.core.domain.workout.mainCount
 import com.setive.core.domain.workout.next
 import com.setive.core.domain.workout.partSets
 import com.setive.core.domain.workout.routineTurns
-import com.setive.core.domain.workout.setSizes
 import com.setive.core.domain.workout.settings
 import com.setive.core.domain.workout.text
-import com.setive.core.domain.workout.totals
 import com.setive.core.domain.workout.weekOf
 import java.time.LocalDate
 
@@ -149,16 +147,7 @@ fun HomeScreen(
             when {
                 !known -> Unit
                 recent.isEmpty() -> if (state.problem == null) Txt("아직 운동 기록이 없습니다.", textStyle(), color = colors.ink2)
-                else -> Rows(recent) { workout ->
-                    val sets = workout.totals(state.exercises, settings.unit).sets
-                    val note = buildAnnotatedString {
-                        append(dateText(dayOf(workout.startAt)) + " · ")
-                        colored(lengthText(workout.durationMs), colors.time)
-                        append(" · ")
-                        colored("${sets}세트", colors.done)
-                    }
-                    RecordRow(workout.name, note, workout.setSizes(state.exercises), { onRecord(workout.id) })
-                }
+                else -> Rows(recent) { workout -> RecordRow(workout, state.exercises, settings.unit) { onRecord(workout.id) } }
             }
         }
     }

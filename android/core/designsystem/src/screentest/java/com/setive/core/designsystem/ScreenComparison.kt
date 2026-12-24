@@ -21,7 +21,10 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /** 그림에 있는 글자 한 줄. 왼쪽, 오른쪽, 글자 밑줄의 위치는 dp. [input]은 입력 칸으로, 칸 안의 글자 위치를 알 수 없어 그림으로만 비교 */
-class TextLine(val text: String, val left: Float, val right: Float, val baseline: Float, val colors: List<String>, val input: Boolean)
+class TextLine(val text: String, val left: Float, val right: Float, val baseline: Float, val colors: List<String>, val input: Boolean) {
+    /** 줄바꿈 없는 빈칸은 띄어쓰기로도, 여백 대신으로도 씀 */
+    fun reads(expected: String) = text.replace('\u00A0', ' ') == expected || text.replace("\u00A0", "") == expected
+}
 
 /**
  * 프로토타입에서 뽑은 기준과 앱 화면의 비교.
@@ -80,7 +83,7 @@ object ScreenComparison {
                 val raw = layout.layoutInput.text.text.substring(start, end)
                 if (raw.isBlank()) return@mapNotNull null
                 TextLine(
-                    raw.replace(Regex("[\u200B\u2060\u00A0]"), "").trim(),
+                    raw.replace(Regex("[\u200B\u2060]"), "").trim { it == ' ' },
                     (origin.x + layout.getLineLeft(i)) / PX,
                     (origin.x + layout.getBoundingBox(end - 1).right) / PX,
                     (origin.y + layout.getLineBaseline(i)) / PX,
@@ -107,7 +110,7 @@ object ScreenComparison {
             val text = line.getString("t")
             val x = line.getDouble("x").toFloat()
             val b = if (line.isNull("b")) null else line.getDouble("b").toFloat()
-            val match = left.filter { it.text == text }.minByOrNull { hypot(it.left - x, if (b == null) 0f else it.baseline - b) }
+            val match = left.filter { it.reads(text) }.minByOrNull { hypot(it.left - x, if (b == null) 0f else it.baseline - b) }
             if (match == null) {
                 problems += "글자 없음: \"$text\" (${x}, $b)"
                 continue
@@ -129,7 +132,7 @@ object ScreenComparison {
             val end = POSITION + (match.right - match.left) * 0.002f
             val dr = if (line.isNull("r") || b == null) 0f else match.right - line.getDouble("r").toFloat()
             gaps += "%+.2f %+.2f %+.2f  %.2f %s".format(dx, dr, dy, b, text)
-            if (abs(dx) > POSITION || abs(dy) > allowed || abs(dr) > end) problems += "위치: \"$text\" 왼쪽 %+.2f 오른쪽 %+.2f 높이 %+.2f".format(dx, dr, dy)
+            if (abs(dx) > POSITION || abs(dy) > allowed || abs(dr) > end) problems += "위치: \"$text\" " + "왼쪽 %+.2f 오른쪽 %+.2f 높이 %+.2f".format(dx, dr, dy)
         }
         File(output, "$name.txt").writeText(gaps.joinToString("\n"))
         return problems + left.map { "남는 글자: \"${it.text}\" (${it.left}, ${it.baseline})" }

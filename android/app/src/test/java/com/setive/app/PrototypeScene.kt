@@ -21,6 +21,7 @@ import com.setive.core.designsystem.RestTimeSheet
 import com.setive.core.designsystem.Screen
 import com.setive.core.designsystem.SetKindSheet
 import com.setive.core.designsystem.fixed
+import com.setive.core.designsystem.of
 import com.setive.core.domain.Messages
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
@@ -28,12 +29,19 @@ import com.setive.core.domain.timer.RestLabel
 import com.setive.core.domain.timer.TimerStatus
 import com.setive.core.domain.timer.durationText
 import com.setive.core.domain.workout.ExerciseDraft
+import com.setive.core.domain.workout.Period
 import com.setive.core.domain.workout.RecordEditor
 import com.setive.core.domain.workout.RecordState
+import com.setive.core.domain.workout.StatMetric
 import com.setive.core.domain.workout.change
 import com.setive.core.domain.workout.settings
 import com.setive.feature.exercise.ExerciseFormScreen
 import com.setive.feature.exercise.ExerciseMenuSheet
+import com.setive.feature.history.RecordDeleteSheet
+import com.setive.feature.history.RecordDiscardSheet
+import com.setive.feature.history.RecordEditScreen
+import com.setive.feature.history.RecordMenuSheet
+import com.setive.feature.history.RecordsView
 import com.setive.feature.routine.RoutineEditScreen
 import com.setive.feature.routine.RoutineMenuSheet
 import com.setive.feature.workout.PhoneActions
@@ -43,6 +51,8 @@ import com.setive.feature.workout.WorkoutViewModel
 import java.io.File
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import kotlinx.coroutines.flow.update
 import org.json.JSONObject
@@ -66,7 +76,7 @@ class PrototypeScene(private val name: String) {
             "exercise" -> "exercise:" + it.getString("id")
             "myex" -> "my-exercises"
             "starter" -> "starter:" + it.getString("id")
-            "record" -> "summary:" + it.getString("id")
+            "record" -> (if (it.optBoolean("fresh")) "summary:" else "record:") + it.getString("id")
             else -> n
         }
     }
@@ -90,6 +100,19 @@ class PrototypeScene(private val name: String) {
 
     val firstSet get() = store.state.value.let { it as RecordState.Ready }.records.active?.items?.firstOrNull()?.let { it.id to it.sets.first().id }
 
+    /** 기록 탭에서 보던 자리. 프로토타입의 달은 0부터 셈 */
+    private val recordsView = state.optJSONObject("calendar")?.let { c ->
+        RecordsView(
+            stats = c.getString("view") == "stat",
+            month = c.optJSONArray("month")?.let { YearMonth.of(it.getInt(0), it.getInt(1) + 1) },
+            day = c.text("day").ifEmpty { null }?.split("-")?.map(String::toInt)?.let { (year, month, day) -> LocalDate.of(year, month, day) },
+            period = mapOf("day" to Period.Day, "week" to Period.Week, "month" to Period.Month).getValue(c.getString("period")),
+            back = c.getInt("back"),
+            metric = mapOf("sets" to StatMetric.Sets, "vol" to StatMetric.Volume, "min" to StatMetric.Time).getValue(c.getString("metric")),
+            part = c.text("part").ifEmpty { null }?.let(PrototypeData::part),
+        )
+    } ?: RecordsView()
+
     /** 커서와 굵은 테두리 없이 견주려고 입력을 마침 */
     var clearFocus: () -> Unit = {}
         private set
@@ -98,7 +121,7 @@ class PrototypeScene(private val name: String) {
     fun App() {
         val focus = LocalFocusManager.current
         clearFocus = { focus.clearFocus() }
-        if (draft == null) SetiveScreen(viewModel, store, library.starters, format, PhoneActions(), WindowInsets(0), WindowInsets(0), tab, routes) else Edit(draft)
+        if (draft == null) SetiveScreen(viewModel, store, library.starters, format, PhoneActions(), WindowInsets(0), WindowInsets(0), tab, routes, recordsView) else Edit(draft)
     }
 
     /** 고치던 내용. 저장하지 않은 값이므로 그 화면만 직접 엶 */
@@ -114,6 +137,7 @@ class PrototypeScene(private val name: String) {
                 PrototypeData.routine(o), top.optBoolean("isNew"), imported = false, ready, editor, format, viewModel.messages,
                 emptyList(), {}, {}, {}, {}, {},
             )
+            "record" -> RecordEditScreen(PrototypeData.workout(o, recorded = true), ready, editor, format, emptyList(), {}, {}, {}, {}, {})
             "exform" -> {
                 val start = ExerciseDraft(
                     o.getString("name"), PrototypeData.part(o.getString("part")), Equipment.entries.first { it.label == o.getString("eq") },
@@ -132,6 +156,8 @@ class PrototypeScene(private val name: String) {
         OtherSheets(ready as RecordState.Ready)
     }
 
+    private fun record(ready: RecordState.Ready) = ready.records.workouts.first()
+
     @Composable
     private fun OtherSheets(ready: RecordState.Ready) {
         val routine = ready.records.routines.firstOrNull()
@@ -146,6 +172,9 @@ class PrototypeScene(private val name: String) {
             }
             "sheet-default-rest" -> RestTimeSheet("기본 휴식", rest, {}, null) {}
             "sheet-leave" -> LeaveSheet({}, {})
+            "sheet-record" -> RecordMenuSheet(record(ready), {}, {}, {}, {})
+            "sheet-record-delete" -> RecordDeleteSheet(record(ready), ready, editor, {}, {})
+            "sheet-record-discard" -> RecordDiscardSheet({}, {})
         }
     }
 }
