@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -93,6 +96,51 @@ fun TabBar(tabs: List<TabItem>, selected: Int, onSelect: (Int) -> Unit, modifier
                     Txt(tab.label, textStyle(if (tiny) 0.625 else 0.75, if (on) 800 else 600, 1.2), color = if (on) colors.ink else colors.ink2)
                 }
             }
+        }
+    }
+}
+
+/** 화면 맨 아래에 붙은 버튼 자리. 버튼은 [RowScope.weight]로 폭을 나눔 */
+@Composable
+fun ActionBar(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val colors = LocalColors.current
+    Column(modifier.fillMaxWidth().background(colors.surface)) {
+        Spacer(Modifier.fillMaxWidth().height(1.fixed).background(colors.line))
+        Row(Modifier.padding(horizontal = Gutter, vertical = 0.625.rem), horizontalArrangement = Arrangement.spacedBy(0.5.rem), content = content)
+    }
+}
+
+/** 다른 화면에서 진행 중인 일로 돌아가는 줄. 라이트와 다크에서 같은 색 */
+@Composable
+fun ResumeBar(title: String, clock: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val ink = Color(0xFFF3F6FB)
+    val tiny = LocalFit.current == Fit.Tiny
+    val size = if (tiny) 0.75 else 0.9375
+    val name = @Composable { m: Modifier ->
+        Column(m) {
+            Txt(title, textStyle(size, 600), color = ink)
+            Txt(clock, textStyle(size, 600, number = true), color = ink, beside = textStyle(size, 600))
+        }
+    }
+    val action = @Composable {
+        Txt("이어하기", textStyle(size, 600), color = ink)
+        Icon(SetiveIcon.Right, ink)
+    }
+    val box = modifier
+        .fillMaxWidth()
+        .press(RectangleShape, onClick = onClick)
+        .background(Color(0xFF121826))
+        .heightIn(min = 3.rem)
+        .padding(horizontal = Gutter, vertical = 0.5.rem)
+    if (tiny) {
+        Column(box, verticalArrangement = Arrangement.Center) {
+            name(Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(0.5.rem), verticalAlignment = Alignment.CenterVertically) { action() }
+        }
+    } else {
+        Row(box, horizontalArrangement = Arrangement.spacedBy(0.5.rem), verticalAlignment = Alignment.CenterVertically) {
+            name(Modifier.weight(1f))
+            action()
         }
     }
 }

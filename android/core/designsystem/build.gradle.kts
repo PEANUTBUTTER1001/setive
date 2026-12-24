@@ -21,7 +21,7 @@ android {
     }
     // 견본 화면은 자동 비교와 실기기 확인에만 쓰고 앱에는 들어가지 않음
     sourceSets {
-        named("test") { kotlin.directories.add("src/sample/java") }
+        named("test") { kotlin.directories.addAll(listOf("src/sample/java", "src/screentest/java")) }
         named("androidTest") { kotlin.directories.add("src/sample/java") }
     }
 }

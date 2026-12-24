@@ -18,7 +18,7 @@ class TimerAlarm @Inject constructor(@ApplicationContext private val context: Co
         if (isExact) {
             // 절전 중에도 제시간에 울리는 방식. 시계 시각을 쓰므로 시계가 바뀌면 다시 예약함
             val wallEndAt = System.currentTimeMillis() + timer.leftMs(now)
-            manager.setAlarmClock(AlarmManager.AlarmClockInfo(wallEndAt, TimerIntents.openApp(context)), fire)
+            manager.setAlarmClock(AlarmManager.AlarmClockInfo(wallEndAt, TimerIntents.openApp(context, timer)), fire)
         } else {
             manager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, timer.endAt, fire)
         }

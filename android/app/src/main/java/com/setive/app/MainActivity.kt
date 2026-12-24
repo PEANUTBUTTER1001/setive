@@ -1,6 +1,7 @@
 package com.setive.app
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Build
@@ -9,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -20,7 +22,13 @@ import androidx.lifecycle.lifecycleScope
 import com.setive.core.designsystem.SetiveTheme
 import com.setive.core.domain.timer.TimerController
 import com.setive.core.domain.timer.TimerStatus
+import com.setive.core.domain.workout.Library
+import com.setive.core.domain.workout.RecordStore
 import com.setive.core.timer.TimerAccess
+import com.setive.core.timer.TimerIntents
+import com.setive.feature.workout.PhoneActions
+import com.setive.feature.workout.TimerPermissions
+import com.setive.feature.workout.WorkoutViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.flow.combine
@@ -30,16 +38,16 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     @Inject lateinit var controller: TimerController
     @Inject lateinit var access: TimerAccess
+    @Inject lateinit var store: RecordStore
+    @Inject lateinit var library: Library
 
+    private val workouts: WorkoutViewModel by viewModels()
     private var inWindow by mutableStateOf(false)
-    private var permissions by mutableStateOf(TimerPermissions())
     private var openingSettings = false
-    private var afterPermission: () -> Unit = {}
 
     private val askNotification = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         readPermissions()
-        afterPermission()
-        afterPermission = {}
+        workouts.proceed()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,6 +55,9 @@ class MainActivity : ComponentActivity() {
         drawBehindSystemBars()
         inWindow = isInPictureInPictureMode
         readPermissions()
+        // 화면을 되살리거나 최근 앱에서 다시 열 때는 예전에 누른 알림을 따라가지 않음
+        val fromRecents = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (savedInstanceState == null && !fromRecents) openFromNotification(intent)
         lifecycleScope.launch {
             combine(controller.timer, controller.options) { timer, _ -> timer }.collect { timer ->
                 updateWindow()
@@ -54,28 +65,33 @@ class MainActivity : ComponentActivity() {
                 if (isInPictureInPictureMode && timer?.isLive != true) finish()
             }
         }
+        val phone = PhoneActions(
+            askNotification = ::requestNotification,
+            openNotificationSettings = { openSettings(notification = true) },
+            openAlarmSettings = { openSettings(notification = false) },
+            openSmallWindow = ::openWindow,
+        )
         setContent {
             SetiveTheme {
-                val timer by controller.timer.collectAsStateWithLifecycle()
-                val options by controller.options.collectAsStateWithLifecycle()
                 val saved = rememberSaveableStateHolder()
                 if (inWindow) {
+                    val timer by controller.timer.collectAsStateWithLifecycle()
                     SmallWindow(timer, controller::now)
-                } else saved.SaveableStateProvider("timer") {
-                    TimerScreen(
-                        timer = timer,
-                        options = options,
-                        permissions = permissions,
-                        controller = controller,
-                        onBack = ::finish,
-                        onAskNotification = ::requestNotification,
-                        onNotificationSettings = { openSettings(notification = true) },
-                        onAlarmSettings = { openSettings(notification = false) },
-                        onSmallWindow = ::openWindow,
-                    )
+                } else {
+                    saved.SaveableStateProvider("app") { SetiveScreen(workouts, store, library.starters, phone) }
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openFromNotification(intent)
+    }
+
+    private fun openFromNotification(intent: Intent) {
+        TimerIntents.opensRest(intent)?.let(workouts::openFromNotification)
     }
 
     /** 화면을 다시 만들지 않으므로, 다크 모드가 바뀌면 상태 표시줄 아이콘 색도 직접 맞춤 */
@@ -129,7 +145,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun updateWindow() {
-        if (permissions.window) {
+        if (workouts.permissions.value.window) {
             setPictureInPictureParams(TimerWindow.params(this, controller.timer.value, autoEnter()))
         }
     }
@@ -146,7 +162,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun readPermissions() {
-        permissions = TimerPermissions(
+        workouts.permissions.value = TimerPermissions(
             notification = access.canNotify,
             canAskNotification = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 !controller.options.value.notificationAsked &&
@@ -156,16 +172,10 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun requestNotification(allow: Boolean, then: () -> Unit) {
-        controller.updateOptions { it.copy(notificationAsked = true) }
-        if (allow && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            afterPermission = then
-            openingSettings = true
-            askNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
-        } else {
-            readPermissions()
-            then()
-        }
+    private fun requestNotification() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return workouts.proceed()
+        openingSettings = true
+        askNotification.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
     private fun openSettings(notification: Boolean) {

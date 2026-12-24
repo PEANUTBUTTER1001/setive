@@ -3,6 +3,8 @@ package com.setive.core.designsystem.figure
 import androidx.compose.runtime.Immutable
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
+import com.setive.core.domain.exercise.Exercise
+import com.setive.core.domain.exercise.RecordType
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
@@ -18,6 +20,8 @@ data class FigureSpec(
     /** 맨몸 동작에 원판을 매다는 종목 */
     val extraWeight: Boolean = false,
 )
+
+fun Exercise.figure() = FigureSpec(motion, part, helpers, equipment, extraWeight = type == RecordType.AddedWeight)
 
 /** 앱에 들어 있는 동작 이름 */
 val motionNames: Set<String> get() = motions.keys

@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -54,6 +55,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.offset
+import kotlinx.coroutines.delay
 
 /** 입력칸 위의 이름 */
 @Composable
@@ -124,33 +126,97 @@ fun SearchInput(value: String, onChange: (String) -> Unit, placeholder: String, 
     }
 }
 
-/** 두 자리 숫자 입력칸. 누르면 전체를 선택해 바로 새 숫자를 입력 */
+/**
+ * 숫자를 쓰는 칸. 누르면 전체를 선택해 바로 새 숫자를 입력하고, [allowed]가 아닌 글자는 뺌.
+ * 테두리와 바탕은 [box]가 그림
+ */
 @Composable
-fun NumberInput(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
+fun DigitField(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    style: TextStyle,
+    maxLength: Int,
+    modifier: Modifier = Modifier,
+    allowed: (Char) -> Boolean = { it in '0'..'9' },
+    decimal: Boolean = false,
+    errorText: String? = null,
+    /** 고칠 수 있는 값임을 알리는 점선. 입력하는 동안은 숨김 */
+    dots: Color? = null,
+    onDone: () -> Unit = {},
+    box: @Composable (focused: Boolean, inner: @Composable () -> Unit) -> Unit,
+) {
     val colors = LocalColors.current
-    val width: Dp = if (LocalFit.current == Fit.Tiny) 3.25.rem else 5.rem
     var field by remember { mutableStateOf(TextFieldValue(value)) }
     var focused by remember { mutableStateOf(false) }
-    if (field.text != value) field = TextFieldValue(value, TextRange(value.length))
+    var lines by remember { mutableStateOf<TextLayoutResult?>(null) }
+    if (!focused && field.text != value) field = TextFieldValue(value, TextRange(value.length))
+    // 쓰는 동안에는 저장한 값이 한 박자 늦게 돌아오므로, 잠시 뒤에도 다를 때만 밖에서 바뀐 값으로 맞춤
+    LaunchedEffect(value, field.text) {
+        if (field.text != value) {
+            delay(150)
+            field = TextFieldValue(value, TextRange(value.length))
+        }
+    }
     LaunchedEffect(focused) { if (focused) field = field.copy(selection = TextRange(0, field.text.length)) }
     BasicTextField(
         value = field,
         onValueChange = { next ->
-            if (next.text.length <= 2 && next.text.all { it in '0'..'9' }) {
-                field = next
-                onChange(next.text)
-            }
+            val text = next.text.replace(',', '.').filter(allowed).take(maxLength)
+            val changed = text != field.text
+            field = if (text == next.text) next else TextFieldValue(text, TextRange(minOf(next.selection.end, text.length)))
+            if (changed) onChange(text)
         },
-        modifier = modifier.width(width).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = label },
-        textStyle = textStyle(number = true).merge(TextStyle(color = colors.ink, textAlign = TextAlign.Center)),
+        modifier = modifier.onFocusChanged { focused = it.isFocused }.semantics {
+            contentDescription = label
+            if (errorText != null) error(errorText)
+        },
+        textStyle = style,
         singleLine = true,
         cursorBrush = SolidColor(colors.cta),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { onDone() }),
+        onTextLayout = { lines = it },
         decorationBox = { inner ->
-            Box(Modifier.fieldBox(focused, false).padding(horizontal = 0.25.rem, vertical = 0.5.rem), contentAlignment = Alignment.Center) { inner() }
+            box(focused) {
+                if (dots != null && !focused && field.text.isNotEmpty()) Box(Modifier.dotted(dots, 5.fixed) { lines }) { inner() } else inner()
+            }
         },
     )
+}
+
+/** 두 자리 숫자 입력칸 */
+@Composable
+fun NumberInput(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
+    val style = textStyle(number = true).merge(TextStyle(color = LocalColors.current.ink, textAlign = TextAlign.Center))
+    DigitField(value, onChange, label, style, 2, modifier.width(if (LocalFit.current == Fit.Tiny) 3.25.rem else 5.rem), onDone = onDone) { focused, inner ->
+        Box(Modifier.fieldBox(focused, false).padding(horizontal = 0.25.rem, vertical = 0.5.rem), contentAlignment = Alignment.Center) { inner() }
+    }
+}
+
+/** 단위가 뒤에 붙는 중량 입력칸 */
+@Composable
+fun WeightInput(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    unit: String,
+    maxLength: Int,
+    modifier: Modifier = Modifier,
+    color: Color = LocalColors.current.ink,
+    error: Boolean = false,
+    placeholder: String = "–",
+) {
+    val style = textStyle(1.25, 700, number = true).merge(TextStyle(color = color, textAlign = TextAlign.Center))
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(0.5.rem), verticalAlignment = Alignment.CenterVertically) {
+        DigitField(value, onChange, label, style, maxLength, Modifier.width(6.5.rem), { it in '0'..'9' || it == '.' }, decimal = true) { focused, inner ->
+            Box(Modifier.fieldBox(focused, error).padding(horizontal = 0.75.rem, vertical = 0.5.rem), contentAlignment = Alignment.Center) {
+                if (value.isEmpty()) Txt(placeholder, style, color = LocalColors.current.ink3)
+                inner()
+            }
+        }
+        Txt(unit, textStyle(1.0, 600), maxLines = 1)
+    }
 }
 
 /** 입력이 잘못된 이유. 나타나면 바로 낭독 */

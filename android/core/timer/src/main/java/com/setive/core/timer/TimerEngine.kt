@@ -1,10 +1,12 @@
 package com.setive.core.timer
 
 import android.os.SystemClock
+import com.setive.core.domain.timer.RestLabel
 import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerController
 import com.setive.core.domain.timer.TimerOptions
 import com.setive.core.domain.timer.TimerStatus
+import com.setive.core.domain.timer.TimerStorage
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
@@ -21,7 +23,7 @@ import kotlinx.coroutines.launch
  */
 @Singleton
 class TimerEngine @Inject constructor(
-    private val store: TimerStore,
+    private val store: TimerStorage,
     private val alarm: TimerAlarm,
     private val notifier: TimerNotifier,
 ) : TimerController {
@@ -38,9 +40,9 @@ class TimerEngine @Inject constructor(
 
     override fun now(): Long = SystemClock.elapsedRealtime()
 
-    override fun start(sec: Int) {
+    override fun start(sec: Int, rest: RestLabel?) {
         notifier.cancelEnded()
-        set(RestTimer.start(maxOf(System.currentTimeMillis(), (timer.value?.id ?: 0) + 1), sec, now()))
+        set(RestTimer.start(maxOf(System.currentTimeMillis(), (timer.value?.id ?: 0) + 1), sec, now(), rest))
     }
 
     override fun pause() = change { it.pause(now()) }
@@ -59,12 +61,28 @@ class TimerEngine @Inject constructor(
     }
 
     override fun restart() {
-        timer.value?.let { start(it.initialSec) }
+        timer.value?.let { start(it.initialSec, it.rest) }
     }
 
     override fun end() {
         notifier.cancelEnded()
         set(null)
+    }
+
+    override fun relabel(rest: RestLabel) {
+        val current = timer.value ?: return
+        if (current.rest == null || current.rest == rest) return
+        val next = current.copy(rest = rest)
+        timer.value = next
+        store.save(next, now(), System.currentTimeMillis())
+        // 알림에 보이는 글이 바뀌었을 때만 알림을 고침
+        if (current.rest?.title != rest.title) showOngoing(next)
+    }
+
+    override fun restore(timer: RestTimer) {
+        val current = this.timer.value
+        if (current != null && current.id != timer.id) return
+        set(if (timer.status == TimerStatus.Running && timer.leftMs(now()) == 0L) timer.over() else timer)
     }
 
     override fun dismissWindow() = change { it.copy(windowDismissed = true) }
@@ -120,7 +138,7 @@ class TimerEngine @Inject constructor(
     private fun expire() {
         val current = live() ?: return
         set(current.over())
-        if (appVisible) notifier.signalInApp() else notifier.showEnded()
+        if (appVisible) notifier.signalInApp() else notifier.showEnded(current)
     }
 
     private fun set(next: RestTimer?) {
@@ -143,6 +161,10 @@ class TimerEngine @Inject constructor(
         } else {
             timer?.let(alarm::cancel)
         }
+        showOngoing(timer)
+    }
+
+    private fun showOngoing(timer: RestTimer?) {
         if (timer != null && timer.isLive && !timer.notificationDismissed) notifier.showOngoing(timer, now()) else notifier.cancelOngoing()
     }
 }

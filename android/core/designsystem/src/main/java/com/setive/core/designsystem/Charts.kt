@@ -60,9 +60,9 @@ fun TimerBlocks(blocks: List<TimerBlock>, on: Color, off: Color, modifier: Modif
     )
 }
 
-/** 휴식 시간 고르기. [selected]가 있으면 고른 칸만, 없으면 전체를 노란 띠로 표시하고 누르면 바로 시작 */
+/** 휴식 시간 고르기. [selected]가 있으면 고른 칸만, 없으면 전체를 노란 띠로 표시. [action]은 누르면 하는 일의 낭독 */
 @Composable
-fun RestPresets(onPick: (Int) -> Unit, modifier: Modifier = Modifier, selected: Int? = null) {
+fun RestPresets(onPick: (Int) -> Unit, modifier: Modifier = Modifier, selected: Int? = null, action: String = "") {
     val colors = LocalColors.current
     val band = selected == null
     val columns = when (LocalFit.current) {
@@ -76,7 +76,7 @@ fun RestPresets(onPick: (Int) -> Unit, modifier: Modifier = Modifier, selected: 
             Row {
                 row.forEach { sec ->
                     val on = sec == selected
-                    val label = durationText(sec) + if (band) " 타이머 시작" else ""
+                    val label = durationText(sec) + action
                     Preset(
                         sec,
                         if (band || on) colors.onRest else colors.ink,

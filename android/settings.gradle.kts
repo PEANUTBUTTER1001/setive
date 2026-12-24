@@ -27,5 +27,10 @@ dependencyResolutionManagement {
 rootProject.name = "setive"
 include(":app")
 include(":core:domain")
+include(":core:data")
 include(":core:timer")
 include(":core:designsystem")
+include(":feature:workout")
+include(":feature:routine")
+include(":feature:exercise")
+include(":feature:history")

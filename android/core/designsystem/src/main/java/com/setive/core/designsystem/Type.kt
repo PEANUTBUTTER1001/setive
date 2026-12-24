@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isUnspecified
+import com.setive.core.domain.workout.TextPart
+import com.setive.core.domain.workout.Tone
 import kotlin.math.floor
 import kotlin.math.round
 import kotlin.math.roundToInt
@@ -65,14 +67,16 @@ fun textStyle(
     lineHeight: Double = 1.4,
     number: Boolean = false,
     spacing: Double = 0.0,
+    /** 숫자마다 같은 폭 */
+    tabular: Boolean = number,
 ) = TextStyle(
     fontFamily = if (number) Dinish else Pretendard,
     fontSize = size.remText,
     fontWeight = FontWeight(weight),
     lineHeight = (size * lineHeight).remText,
     letterSpacing = spacing.em,
-    // 숫자 폭을 같게 해 시간이 바뀌어도 자리가 흔들리지 않음
-    fontFeatureSettings = if (number) "tnum" else null,
+    // 숫자 폭이 같으면 시간이 바뀌어도 자리가 흔들리지 않음
+    fontFeatureSettings = if (tabular) "tnum" else null,
     platformStyle = PlatformTextStyle(includeFontPadding = false),
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
     // 낱말 단위 줄바꿈은 글의 언어를 알아야 동작
@@ -83,7 +87,9 @@ fun textStyle(
 )
 
 /** 숫자 글꼴에 없는 글자만 본문 글꼴로 표시 */
-fun numberText(text: String): AnnotatedString = buildAnnotatedString {
+fun numberText(text: String) = numberText(AnnotatedString(text))
+
+private fun numberText(text: AnnotatedString): AnnotatedString = buildAnnotatedString {
     append(text)
     text.forEachIndexed { i, c ->
         if (c in '가'..'힣' || c in "▲▼→") addStyle(SpanStyle(fontFamily = Pretendard), i, i + 1)
@@ -95,6 +101,23 @@ fun AnnotatedString.Builder.colored(text: String, color: Color) {
     pushStyle(SpanStyle(color = color, fontWeight = FontWeight(700)))
     append(text)
     pop()
+}
+
+/** 계산 결과의 뜻을 색으로 표시 */
+@Composable
+fun List<TextPart>.styled(): AnnotatedString {
+    val colors = LocalColors.current
+    return buildAnnotatedString {
+        this@styled.forEach { part ->
+            when (part.tone) {
+                Tone.Plain -> append(part.text)
+                Tone.Weight -> colored(part.text, colors.weight)
+                Tone.Reps -> colored(part.text, colors.reps)
+                Tone.Time -> colored(part.text, colors.time)
+                Tone.Done -> colored(part.text, colors.done)
+            }
+        }
+    }
 }
 
 private const val JOIN = '\u2060'
@@ -138,14 +161,15 @@ fun Txt(
     underline: Boolean = false,
     maxLines: Int = Int.MAX_VALUE,
     beside: TextStyle? = null,
+    dots: Dp? = null,
 ) {
-    val content = remember(text, style) { if (style.fontFamily == Dinish) numberText(text) else AnnotatedString(text) }
-    Txt(content, style, modifier, color, align, underline, maxLines, beside)
+    Txt(remember(text) { AnnotatedString(text) }, style, modifier, color, align, underline, maxLines, beside, dots)
 }
 
 /**
  * 줄 높이와 글자 자리를 프로토타입과 같은 방식으로 계산하는 글.
- * [beside]는 같은 줄에 놓이는 다른 크기의 글자. 두 글자가 모두 들어가도록 줄 높이를 늘림
+ * [beside]는 같은 줄에 놓이는 다른 크기의 글자. 두 글자가 모두 들어가도록 줄 높이를 늘림.
+ * [dots]는 고칠 수 있는 값을 뜻하는 점선 밑줄까지의 거리
  */
 @Composable
 fun Txt(
@@ -157,15 +181,18 @@ fun Txt(
     underline: Boolean = false,
     maxLines: Int = Int.MAX_VALUE,
     beside: TextStyle? = null,
+    dots: Dp? = null,
 ) {
-    val content = remember(text) { text.keepWords() }
+    val number = style.fontFamily == Dinish
+    val content = remember(text, number) { (if (number) numberText(text) else text).keepWords() }
     val lines = remember { Lines() }
     val underlineGap = 3.fixed
     BasicText(
         text = content,
         modifier = modifier
             .lineBox(style, beside, 1.fixed, lines)
-            .then(if (underline) Modifier.drawBehind { lines.result?.let { drawUnderline(it, color, underlineGap.toPx()) } } else Modifier),
+            .then(if (underline) Modifier.drawBehind { lines.result?.let { drawUnderline(it, color, underlineGap.toPx()) } } else Modifier)
+            .then(if (dots != null) Modifier.dotted(color, dots) { lines.result } else Modifier),
         onTextLayout = { lines.result = it },
         style = style.merge(TextStyle(color = color, textAlign = align)),
         maxLines = maxLines,
@@ -211,6 +238,25 @@ private fun Density.lineSpace(style: TextStyle, px: Float): LineSpace {
     if (style.lineHeight.isUnspecified) return LineSpace(ascent * px, descent * px)
     val above = (floor((style.lineHeight.toPx() / px - ascent - descent) / 2) + ascent) * px
     return LineSpace(above, style.lineHeight.toPx() - above)
+}
+
+/** 글자 아래의 둥근 점선. 점의 지름과 간격이 같도록 글자 폭에 맞춰 나눔 */
+@Composable
+internal fun Modifier.dotted(color: Color, gap: Dp, text: () -> TextLayoutResult?): Modifier {
+    val size = 1.5.fixed
+    return drawBehind {
+        val lines = text() ?: return@drawBehind
+        val dot = size.toPx()
+        repeat(lines.lineCount) {
+            val left = lines.getLineLeft(it)
+            val width = lines.getLineRight(it) - left
+            if (width < dot) return@repeat
+            val y = lines.getLineBaseline(it) + gap.toPx() + dot / 2
+            val count = ((width + dot) / (dot * 2)).roundToInt().coerceAtLeast(1)
+            val step = if (count > 1) (width - dot) / (count - 1) else 0f
+            repeat(count) { i -> drawCircle(color, dot / 2, Offset(left + dot / 2 + i * step, y)) }
+        }
+    }
 }
 
 private fun DrawScope.drawUnderline(lines: TextLayoutResult, color: Color, gap: Float) {

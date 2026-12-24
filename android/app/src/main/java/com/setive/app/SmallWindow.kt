@@ -23,6 +23,8 @@ import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerStatus
 import com.setive.core.domain.timer.clockText
 import com.setive.core.domain.timer.timerBlocks
+import com.setive.feature.workout.name
+import com.setive.feature.workout.rememberNow
 
 /** 작은 창 안의 내용. 200×118 기준으로 그리고 실제 창 크기에 맞춰 통째로 늘리거나 줄임 */
 @Composable
@@ -36,7 +38,7 @@ fun SmallWindow(timer: RestTimer?, clock: () -> Long) {
         val scale = constraints.maxWidth / 200f
         CompositionLocalProvider(LocalDensity provides Density(scale, 1f)) {
             Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Txt(if (timer.status == TimerStatus.Over) "휴식 끝" else if (running) "휴식 타이머" else "멈춤 · 휴식 타이머", textStyle(0.75, 700, 1.2), color = ink, maxLines = 1)
+                Txt(if (timer.status == TimerStatus.Over) "휴식 끝" else (if (running) "" else "멈춤 · ") + timer.name, textStyle(0.75, 700, 1.2), color = ink, maxLines = 1)
                 Spacer(Modifier.weight(1f))
                 Txt(clockText(timer.leftSec(now)), textStyle(3.125, 700, 1.0, number = true, spacing = -0.03), color = ink, maxLines = 1)
                 TimerBlocks(

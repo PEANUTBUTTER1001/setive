@@ -18,6 +18,7 @@ gradlePlugin {
         convention("setive.kotlin.library", "KotlinLibraryConventionPlugin")
         convention("setive.android.application", "AndroidApplicationConventionPlugin")
         convention("setive.android.library", "AndroidLibraryConventionPlugin")
+        convention("setive.android.feature", "AndroidFeatureConventionPlugin")
         convention("setive.android.compose", "AndroidComposeConventionPlugin")
         convention("setive.android.hilt", "AndroidHiltConventionPlugin")
     }

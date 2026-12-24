@@ -49,6 +49,7 @@ enum class SetiveIcon(internal val path: String) {
     Alert("M12 4l9 16H3zM12 10v4M12 17h.01"),
     Info("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0 -16zM12 11v5M12 8h.01"),
     Reset("M5 12a7 7 0 1 0 7 -7H7M10 2L7 5l3 3"),
+    Circle("M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0 -14z"),
     Archive("M4 8h16v12H4zM3 4h18v4H3zM10 12h4"),
 }
 

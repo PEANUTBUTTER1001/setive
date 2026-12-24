@@ -2,6 +2,16 @@ package com.setive.core.domain.timer
 
 enum class TimerStatus { Ready, Running, Paused, Over }
 
+/** 어느 세트의 휴식인지와 표시할 글. 앱이 꺼져 있어도 알림에 쓰도록 타이머와 함께 저장 */
+data class RestLabel(
+    val itemId: String? = null,
+    val setId: String? = null,
+    /** 바벨 벤치프레스 2/4 */
+    val title: String,
+    /** 휴식이 끝난 뒤의 안내. 바벨 벤치프레스 3세트 차례 */
+    val next: String,
+)
+
 /**
  * 휴식 타이머 하나의 상태. 앱 화면, 알림, 작은 창이 모두 이 값만 본다.
  * 시각은 전부 기기를 켠 뒤 흐른 시간(ms)이라 사용자가 시계를 바꿔도 영향이 없다.
@@ -21,6 +31,8 @@ data class RestTimer(
     val notificationDismissed: Boolean = false,
     /** 사용자가 이번 휴식의 작은 창을 닫음 */
     val windowDismissed: Boolean = false,
+    /** 세트 사이의 휴식이면 있음. 없으면 따로 켠 타이머 */
+    val rest: RestLabel? = null,
 ) {
     val isLive get() = status == TimerStatus.Running || status == TimerStatus.Paused
 
@@ -49,7 +61,7 @@ data class RestTimer(
     }
 
     fun reset(): RestTimer =
-        copy(status = TimerStatus.Ready, spanSec = initialSec, leftMs = initialSec * 1000L)
+        copy(status = TimerStatus.Ready, spanSec = initialSec, leftMs = initialSec * 1000L, rest = null)
 
     fun over(): RestTimer = copy(status = TimerStatus.Over, leftMs = 0)
 
@@ -59,13 +71,21 @@ data class RestTimer(
         const val STEP_SEC = 15
         val PRESETS = listOf(30, 60, 90, 120, 180)
 
-        fun start(id: Long, sec: Int, now: Long): RestTimer {
+        fun start(id: Long, sec: Int, now: Long, rest: RestLabel? = null): RestTimer {
             require(sec in 1..MAX_START_SEC)
-            return RestTimer(id, sec, sec, TimerStatus.Running, now + sec * 1000L, sec * 1000L)
+            return RestTimer(id, sec, sec, TimerStatus.Running, now + sec * 1000L, sec * 1000L, rest = rest)
         }
 
         private fun ceilSec(ms: Long): Int = ((ms + 999) / 1000).toInt()
     }
+}
+
+/** 앱이 꺼져도 남는 타이머 보관소. 시각은 [RestTimer]와 같은 기준이고 wallNow는 시계 시각 */
+interface TimerStorage {
+    fun load(now: Long, wallNow: Long): RestTimer?
+    fun save(timer: RestTimer?, now: Long, wallNow: Long)
+    fun loadOptions(): TimerOptions
+    fun saveOptions(options: TimerOptions)
 }
 
 /** 저장해 둔 타이머와, 재부팅 여부를 가리는 정보 */

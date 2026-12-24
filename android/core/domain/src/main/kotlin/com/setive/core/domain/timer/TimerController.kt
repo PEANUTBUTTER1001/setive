@@ -10,13 +10,20 @@ interface TimerController {
     /** 기기를 켠 뒤 흐른 시간(ms) */
     fun now(): Long
 
-    fun start(sec: Int)
+    fun start(sec: Int, rest: RestLabel? = null)
     fun pause()
     fun resume()
     fun adjust(deltaSec: Int)
     fun reset()
     fun restart()
     fun end()
+
+    /** 세트를 고치면 표시 글도 따라 바꿈. 세트 휴식이 아니면 무시 */
+    fun relabel(rest: RestLabel)
+
+    /** 되돌리기로 [timer]를 다시 이어 감. 그 사이 다른 타이머를 켰으면 무시 */
+    fun restore(timer: RestTimer)
+
     fun dismissWindow()
     fun allowWindow()
     fun updateOptions(change: (TimerOptions) -> TimerOptions)

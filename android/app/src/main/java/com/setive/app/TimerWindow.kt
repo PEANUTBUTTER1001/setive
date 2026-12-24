@@ -55,7 +55,7 @@ object TimerWindow {
             listOf(
                 action(TimerAction.Pause, R.drawable.timer_ic_pause, R.string.timer_pause),
                 plus,
-                action(TimerAction.End, R.drawable.timer_ic_skip, R.string.timer_end),
+                action(TimerAction.End, R.drawable.timer_ic_skip, if (timer.rest == null) R.string.timer_end else R.string.timer_end_rest),
             )
         } else {
             listOf(

@@ -12,15 +12,18 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -30,15 +33,16 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.offset
 
-/** 아이콘 모양의 끝을 구분선 끝에 맞추려고 오른쪽 여백만큼 밖으로 내보냄 */
-fun Modifier.outdent(end: Dp = 0.4375.rem): Modifier = layout { measurable, constraints ->
-    val item = measurable.measure(constraints.offset(horizontal = end.roundToPx()))
-    layout(item.width - end.roundToPx(), item.height) { item.placeRelative(0, 0) }
+/** 아이콘이나 글자의 끝을 다른 내용의 끝에 맞추려고 안쪽 여백만큼 밖으로 내보냄 */
+fun Modifier.outdent(end: Dp = 0.4375.rem, start: Dp = 0.rem): Modifier = layout { measurable, constraints ->
+    val out = end.roundToPx() + start.roundToPx()
+    val item = measurable.measure(constraints.offset(horizontal = out))
+    layout(item.width - out, item.height) { item.placeRelative(-start.roundToPx(), 0) }
 }
 
 /** 묶음 제목 */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier, note: String? = null) {
+fun SectionTitle(text: String, modifier: Modifier = Modifier, note: String? = null, noteColor: Color = LocalColors.current.ink) {
     val row = modifier.fillMaxWidth().padding(top = 1.75.rem, bottom = 0.5.rem)
     val title = @Composable { m: Modifier -> Txt(text, textStyle(weight = 700), m.semantics { heading() }) }
     if (note == null) {
@@ -46,7 +50,7 @@ fun SectionTitle(text: String, modifier: Modifier = Modifier, note: String? = nu
     } else {
         Row(row, horizontalArrangement = Arrangement.SpaceBetween) {
             title(Modifier.alignByBaseline())
-            Txt(note, textStyle(0.875, 500), Modifier.alignByBaseline())
+            Txt(note, textStyle(0.875, 500), Modifier.alignByBaseline(), color = noteColor)
         }
     }
 }
@@ -91,6 +95,7 @@ fun OptionRow(
     modifier: Modifier = Modifier,
     note: String? = null,
     value: String? = null,
+    leading: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
     trailing: @Composable () -> Unit = {},
 ) {
@@ -104,6 +109,7 @@ fun OptionRow(
         horizontalArrangement = Arrangement.spacedBy(0.75.rem),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        leading?.invoke()
         Column(Modifier.weight(1f)) {
             Txt(title, textStyle(1.0, 700, 1.35))
             if (note != null) Txt(note, textStyle(0.875, lineHeight = 1.35), color = colors.ink2)
@@ -114,7 +120,6 @@ fun OptionRow(
     }
 }
 
-/** 그림, 이름, 설명이 있고 오른쪽에 버튼을 두는 행. 루틴과 종목 목록에 씀 */
 @Composable
 fun PictureRow(
     title: String,
@@ -122,8 +127,27 @@ fun PictureRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     picture: @Composable () -> Unit,
+    below: Boolean = false,
+    selected: Boolean? = null,
+    trailing: @Composable () -> Unit = {},
+) = PictureRow(title, AnnotatedString(note), onClick, modifier, picture, below, selected, trailing)
+
+/**
+ * 그림, 이름, 설명이 있고 오른쪽에 버튼을 두는 행. 루틴과 종목 목록에 씀.
+ * [below]면 아주 좁은 폭에서 버튼을 아래로 내림. 고르는 목록이면 [selected]를 함께 낭독
+ */
+@Composable
+fun PictureRow(
+    title: String,
+    note: AnnotatedString,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    picture: @Composable () -> Unit,
+    below: Boolean = false,
+    selected: Boolean? = null,
     trailing: @Composable () -> Unit = {},
 ) {
+    val act = if (selected == null) Modifier.press(RectangleShape, onClick = onClick) else Modifier.pick(RectangleShape, selected, role = Role.Checkbox, onClick = onClick)
     val row = modifier.fillMaxWidth().heightIn(min = 3.75.rem).padding(vertical = 0.625.rem)
     val text = @Composable { m: Modifier ->
         Column(m) {
@@ -133,7 +157,7 @@ fun PictureRow(
     }
     if (LocalFit.current == Fit.Tiny) {
         WrapRow(row, gap = 0.75.rem) {
-            Column(Modifier.grow(fraction = 0.55f).press(RectangleShape, onClick = onClick), verticalArrangement = Arrangement.spacedBy(0.75.rem)) {
+            Column(Modifier.grow(fraction = if (below) 1f else 0.55f).then(act), verticalArrangement = Arrangement.spacedBy(0.75.rem)) {
                 picture()
                 text(Modifier)
             }
@@ -142,7 +166,7 @@ fun PictureRow(
     } else {
         Row(row, horizontalArrangement = Arrangement.spacedBy(0.75.rem), verticalAlignment = Alignment.CenterVertically) {
             Row(
-                Modifier.weight(1f).press(RectangleShape, onClick = onClick),
+                Modifier.weight(1f).then(act),
                 horizontalArrangement = Arrangement.spacedBy(0.75.rem),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -160,10 +184,11 @@ val mapPictureWidth: Dp
 
 /** 작은 동작 그림의 바탕 */
 @Composable
-fun FigureFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun FigureFrame(modifier: Modifier = Modifier, wide: Boolean = false, content: @Composable () -> Unit) {
     Box(
         modifier
-            .size(if (LocalFit.current == Fit.Tiny) 2.25.rem else 3.25.rem)
+            .then(if (wide) Modifier.fillMaxWidth() else Modifier.width(if (LocalFit.current == Fit.Tiny) 2.25.rem else 3.25.rem))
+            .height(if (LocalFit.current == Fit.Tiny) 2.25.rem else 3.25.rem)
             .background(LocalColors.current.tile, RoundedCornerShape(Radius.medium.fixed))
             .padding(0.25.rem),
         propagateMinConstraints = true,

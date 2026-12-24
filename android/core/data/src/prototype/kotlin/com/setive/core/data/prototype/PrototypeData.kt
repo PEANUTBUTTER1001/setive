@@ -1,0 +1,86 @@
+package com.setive.core.data.prototype
+
+import com.setive.core.domain.exercise.BodyPart
+import com.setive.core.domain.exercise.Equipment
+import com.setive.core.domain.exercise.Exercise
+import com.setive.core.domain.exercise.RecordType
+import com.setive.core.domain.workout.Records
+import com.setive.core.domain.workout.Routine
+import com.setive.core.domain.workout.RoutineItem
+import com.setive.core.domain.workout.SetKind
+import com.setive.core.domain.workout.WeightUnit
+import com.setive.core.domain.workout.Workout
+import com.setive.core.domain.workout.WorkoutItem
+import com.setive.core.domain.workout.WorkoutSet
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** 프로토타입이 저장하는 형식을 앱의 자료로 바꿈. 시험에만 씀 */
+object PrototypeData {
+    val types = mapOf(
+        "w" to RecordType.Weight, "b" to RecordType.Bodyweight, "a" to RecordType.AddedWeight,
+        "s" to RecordType.AssistedWeight, "t" to RecordType.Time,
+    )
+    val kinds = mapOf("" to SetKind.Main, "u" to SetKind.Warmup, "d" to SetKind.Drop)
+
+    fun part(label: String) = BodyPart.entries.first { it.label == label }
+
+    fun records(o: JSONObject) = Records(
+        routines = o.getJSONArray("routines").objects().map(::routine),
+        workouts = o.getJSONArray("workouts").objects().map { workout(it, recorded = true) },
+        active = o.optJSONObject("active")?.let { workout(it, recorded = false) },
+        customExercises = o.optJSONArray("exercises")?.objects().orEmpty().map(::exercise),
+    )
+
+    fun exercise(o: JSONObject) = Exercise(
+        id = o.getString("id"),
+        name = o.getString("name"),
+        english = o.getString("en"),
+        part = part(o.getString("part")),
+        helpers = o.getJSONArray("sub").strings().map(::part),
+        equipment = Equipment.entries.first { it.label == o.getString("eq") },
+        type = types.getValue(o.getString("type")),
+        aliases = o.getJSONArray("alias").strings(),
+        motion = o.optString("motion").ifEmpty { "stand" },
+        custom = o.optBoolean("custom"),
+        archived = o.optBoolean("archived"),
+    )
+
+    fun routine(o: JSONObject) = Routine(
+        o.getString("id"), o.getString("name"),
+        o.getJSONArray("items").objects().map {
+            RoutineItem(it.getString("id"), it.getString("exId"), sets(it, false), it.int("rest"), it.optLong("targetAt"))
+        },
+    )
+
+    fun workout(o: JSONObject, recorded: Boolean) = Workout(
+        id = o.getString("id"),
+        name = o.getString("name"),
+        startAt = o.getLong("startAt"),
+        endAt = if (o.isNull("endAt")) null else o.getLong("endAt"),
+        routineId = o.text("routineId").ifEmpty { null },
+        note = o.text("note"),
+        items = o.getJSONArray("items").objects().map {
+            WorkoutItem(it.getString("id"), it.getString("exId"), sets(it, recorded), it.int("rest"), it.text("note"), it.optBoolean("newGoal"))
+        },
+    )
+
+    private fun sets(item: JSONObject, recorded: Boolean) = item.getJSONArray("sets").objects().map { set(it, recorded) }
+
+    /** 기록의 세트는 따로 표시하지 않아도 완료한 것 */
+    fun set(o: JSONObject, recorded: Boolean = false) = WorkoutSet(
+        id = o.text("id"),
+        kind = kinds.getValue(o.text("k")),
+        weight = o.text("w"),
+        unit = if (o.text("u") == "lb") WeightUnit.Lb else WeightUnit.Kg,
+        reps = o.text("r"),
+        seconds = o.text("t"),
+        done = o.optBoolean("done", recorded),
+        doneAt = if (o.isNull("doneAt")) null else o.getLong("doneAt"),
+    )
+
+    fun JSONArray.objects() = List(length(), ::getJSONObject)
+    fun JSONArray.strings() = List(length(), ::getString)
+    fun JSONObject.text(key: String): String = if (isNull(key)) "" else get(key).toString()
+    private fun JSONObject.int(key: String): Int? = if (isNull(key)) null else getInt(key)
+}

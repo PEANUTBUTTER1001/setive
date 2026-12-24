@@ -21,7 +21,9 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -34,9 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
@@ -98,11 +102,23 @@ fun Notice(
 
 /** 내용이 없을 때의 설명과 다음 행동 */
 @Composable
-fun EmptyState(title: String, body: String, action: String, onAction: () -> Unit, modifier: Modifier = Modifier) {
+fun EmptyState(
+    title: String,
+    body: String,
+    action: String,
+    onAction: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: SetiveIcon? = null,
+    more: @Composable () -> Unit = {},
+) {
     Column(modifier.fillMaxWidth().padding(vertical = 1.5.rem)) {
         Txt(title, textStyle(1.125, 700), Modifier.padding(bottom = 0.25.rem))
         Txt(body, textStyle(), color = LocalColors.current.ink2)
-        SetiveButton(action, onAction, Modifier.padding(top = 1.rem))
+        // 버튼이 한 줄에 안 들어가면 아래로 내림
+        WrapRow(gap = 0.rem) {
+            SetiveButton(action, onAction, Modifier.padding(top = 1.rem), icon = icon)
+            more()
+        }
     }
 }
 
@@ -143,7 +159,7 @@ fun BottomSheet(
     title: String,
     onDismiss: () -> Unit,
     body: String? = null,
-    insets: WindowInsets = WindowInsets.navigationBars,
+    insets: WindowInsets = WindowInsets.navigationBars.union(WindowInsets.ime),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalColors.current
@@ -209,4 +225,20 @@ fun Skeleton(modifier: Modifier = Modifier) {
         1f, 0.45f, infiniteRepeatable(tween(1100, easing = CubicBezierEasing(0.42f, 0f, 0.58f, 1f)), RepeatMode.Reverse), label = "alpha",
     )
     Spacer(modifier.graphicsLayer { this.alpha = alpha }.background(LocalColors.current.line, RoundedCornerShape(Radius.small.fixed)))
+}
+
+/** 사용자가 적은 메모. [onClick]이 있으면 눌러서 고침 */
+@Composable
+fun NoteText(text: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null) {
+    val line = LocalColors.current.control
+    val width = 3.fixed
+    Box(
+        modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.press(RectangleShape, onClick = onClick) else Modifier)
+            .heightIn(min = 3.rem)
+            .drawBehind { drawRect(line, size = Size(width.toPx(), size.height)) }
+            .padding(start = 0.75.rem + width, end = 0.75.rem, top = 0.5.rem, bottom = 0.5.rem),
+        contentAlignment = if (onClick != null) Alignment.CenterStart else Alignment.TopStart,
+    ) { Txt(text, textStyle(0.9375)) }
 }

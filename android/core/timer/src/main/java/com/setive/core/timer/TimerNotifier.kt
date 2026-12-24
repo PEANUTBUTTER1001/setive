@@ -61,8 +61,8 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
         val left = timer.leftMs(now)
         val builder = NotificationCompat.Builder(context, ONGOING)
             .setSmallIcon(R.drawable.timer_ic_timer)
-            .setContentTitle(text(if (running) R.string.timer_name else R.string.timer_name_paused))
-            .setContentIntent(TimerIntents.openApp(context))
+            .setContentTitle(if (running) name(timer) else context.getString(R.string.timer_paused, name(timer)))
+            .setContentIntent(TimerIntents.openApp(context, timer))
             .setDeleteIntent(TimerIntents.broadcast(context, TimerAction.NotificationDismissed, timer.id))
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -87,22 +87,22 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
                 .addAction(action(TimerAction.Resume, timer, R.drawable.timer_ic_play, R.string.timer_resume))
         }
         builder.addAction(action(TimerAction.Plus, timer, R.drawable.timer_ic_plus15, R.string.timer_plus))
-            .addAction(action(TimerAction.End, timer, R.drawable.timer_ic_skip, R.string.timer_end))
+            .addAction(action(TimerAction.End, timer, R.drawable.timer_ic_skip, if (timer.rest == null) R.string.timer_end else R.string.timer_end_rest))
         manager.notify(ONGOING_ID, builder.build())
     }
 
     fun cancelOngoing() = manager.cancel(ONGOING_ID)
 
     @SuppressLint("MissingPermission")
-    fun showEnded() {
+    fun showEnded(timer: RestTimer) {
         if (!isAllowed) return
         manager.notify(
             END_ID,
             NotificationCompat.Builder(context, END)
                 .setSmallIcon(R.drawable.timer_ic_timer)
                 .setContentTitle(text(R.string.timer_over))
-                .setContentText(text(R.string.timer_name))
-                .setContentIntent(TimerIntents.openApp(context))
+                .setContentText(timer.rest?.next ?: text(R.string.timer_name))
+                .setContentIntent(TimerIntents.openApp(context, timer))
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setAutoCancel(true)
@@ -127,6 +127,8 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
         @Suppress("DEPRECATION")
         context.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createWaveform(vibration, -1), attributes)
     }
+
+    private fun name(timer: RestTimer) = timer.rest?.title ?: text(R.string.timer_name)
 
     private fun action(action: TimerAction, timer: RestTimer, @DrawableRes icon: Int, @StringRes label: Int) =
         NotificationCompat.Action.Builder(icon, text(label), TimerIntents.broadcast(context, action, timer.id)).build()
