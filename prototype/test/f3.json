@@ -1,0 +1,5 @@
+[{"name":"lic","js":"TL.data('base');TL.env('theme=light');TL.env('w=320');TL.env('fs=2');UI.stack=[];const k=[...document.querySelectorAll('[data-a]')].length;ACT.tab('settings');null"},
+{"name":"licb","noshot":1,"js":"[...document.querySelectorAll('[data-a=doc]')].map(e=>e.dataset.p+':'+e.textContent.trim()).join('|')"},
+{"name":"lic2","js":"ACT.doc([...document.querySelectorAll('[data-a=doc]')].find(e=>/오픈|라이선스/.test(e.textContent)).dataset.p);UI.lic=6;render();document.querySelector('.scroll').scrollTop=9999;null"},
+{"name":"lic3","js":"TL.env('w=412');TL.env('fs=1');document.querySelector('.scroll').scrollTop=0;null"},
+{"name":"licw","noshot":1,"js":"[...document.querySelectorAll('.doc .opt')].map(e=>e.textContent+' '+(e.scrollWidth>e.clientWidth)).join('|')"}]

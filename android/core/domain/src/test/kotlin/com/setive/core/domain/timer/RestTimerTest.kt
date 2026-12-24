@@ -1,0 +1,116 @@
+package com.setive.core.domain.timer
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RestTimerTest {
+    private val t0 = 1_000_000L
+    private val started = RestTimer.start(1, 90, t0)
+
+    @Test fun 남은_초는_1초가_다_지나야_줄어든다() {
+        assertEquals(90, started.leftSec(t0))
+        assertEquals(90, started.leftSec(t0 + 999))
+        assertEquals(89, started.leftSec(t0 + 1000))
+        assertEquals(1, started.leftSec(t0 + 89_999))
+        assertEquals(0, started.leftSec(t0 + 90_000))
+        assertEquals(0, started.leftSec(t0 + 500_000))
+    }
+
+    @Test fun 일시정지하면_시간이_고정되고_재개하면_이어진다() {
+        val paused = started.pause(t0 + 30_400)
+        assertEquals(paused.leftMs(t0 + 30_400), paused.leftMs(t0 + 999_999))
+        val resumed = paused.resume(t0 + 100_000)
+        assertEquals(59_600, resumed.leftMs(t0 + 100_000))
+        assertEquals(TimerStatus.Running, resumed.status)
+    }
+
+    @Test fun 같은_동작을_두_번_해도_값이_바뀌지_않는다() {
+        val paused = started.pause(t0 + 10_000)
+        assertEquals(paused, paused.pause(t0 + 50_000))
+        assertEquals(started, started.resume(t0 + 50_000))
+    }
+
+    @Test fun 실행_중_15초를_늘리고_줄인다() {
+        val plus = started.adjust(15, t0 + 10_000)!!
+        assertEquals(95, plus.leftSec(t0 + 10_000))
+        assertEquals(105, plus.spanSec)
+        assertEquals(90, plus.initialSec)
+        assertEquals(65, started.adjust(-15, t0 + 10_000)!!.leftSec(t0 + 10_000))
+    }
+
+    @Test fun 멈춘_동안_조절해도_멈춘_상태를_유지한다() {
+        val p = started.pause(t0 + 40_000).adjust(-15, t0 + 60_000)!!.adjust(15, t0 + 70_000)!!
+        assertEquals(TimerStatus.Paused, p.status)
+        assertEquals(50, p.leftSec(t0 + 900_000))
+    }
+
+    @Test fun 영초_이하로_줄이면_종료_신호를_준다() {
+        assertNull(started.adjust(-15, t0 + 75_000))
+        assertNull(started.pause(t0 + 80_000).adjust(-15, t0 + 80_000))
+        assertEquals(1, started.adjust(-15, t0 + 74_500)!!.leftSec(t0 + 74_500))
+    }
+
+    @Test fun 초기화하면_처음_설정값으로_대기한다() {
+        val r = started.adjust(15, t0)!!.reset()
+        assertEquals(TimerStatus.Ready, r.status)
+        assertEquals(90, r.leftSec(t0 + 5_000))
+        assertEquals(90, r.spanSec)
+    }
+
+    @Test fun 끝난_타이머는_조절되지_않는다() {
+        val over = started.over()
+        assertEquals(over, over.adjust(15, t0))
+        assertEquals(0, over.leftSec(t0))
+    }
+
+    @Test fun 같은_부팅에서는_저장된_상태를_그대로_쓴다() {
+        val saved = SavedTimer(started, 7, 5_090_000)
+        assertEquals(started, saved.restore(7, t0 + 60_000, 5_060_000))
+    }
+
+    @Test fun 재부팅하면_시계_시각으로_다시_계산한다() {
+        val saved = SavedTimer(started, 7, 5_090_000)
+        val r = saved.restore(8, 20_000, 5_060_000)
+        assertEquals(30, r.leftSec(20_000))
+        assertEquals(TimerStatus.Over, saved.restore(8, 20_000, 5_090_001).status)
+        // 시계를 과거로 돌려도 전체 길이보다 길어지지 않음
+        assertEquals(90, saved.restore(8, 20_000, 1_000_000).leftSec(20_000))
+    }
+
+    @Test fun 멈춘_타이머는_재부팅해도_그대로다() {
+        val paused = started.pause(t0 + 30_000)
+        assertEquals(paused, SavedTimer(paused, 7, 0).restore(8, 10, 99))
+    }
+
+    @Test fun 시간_문구() {
+        assertEquals("01:30", clockText(90))
+        assertEquals("00:05", clockText(5))
+        assertEquals("62:03", clockText(3723))
+        assertEquals("90초", durationText(90))
+        assertEquals("2분", durationText(120))
+        assertEquals("2분 30초", durationText(150))
+    }
+
+    @Test fun 직접_입력은_1초부터_60분까지다() {
+        assertEquals(90, parseDuration("1", "30"))
+        assertEquals(45, parseDuration("", "45"))
+        assertEquals(3600, parseDuration("60", ""))
+        assertEquals(90, parseDuration("0", "90"))
+        listOf("" to "", "0" to "0", "60" to "1", "a" to "1", "1" to "-5").forEach { (m, s) ->
+            assertNull("$m:$s", parseDuration(m, s))
+        }
+    }
+
+    @Test fun 구간_막대는_프로토타입과_같은_단위로_나뉜다() {
+        val b = timerBlocks(100, 40_000)
+        assertEquals(7, b.size)
+        assertEquals(10 / 15f, b.last().weight, 1e-4f)
+        assertEquals(listOf(1f, 1f), b.take(2).map { it.fill })
+        assertEquals(10 / 15f, b[2].fill, 1e-4f)
+        assertTrue(b.drop(3).all { it.fill == 0f })
+        assertEquals(20, timerBlocks(600, 0).size)
+        assertEquals(16, timerBlocks(960, 0).size)
+    }
+}

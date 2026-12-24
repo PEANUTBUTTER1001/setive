@@ -1,0 +1,3 @@
+[{"name":"tnum","noshot":1,"js":"(()=>{const s=document.createElement('span');s.style.cssText='font:700 100px DINish;font-variant-numeric:tabular-nums;position:absolute';document.body.append(s);const r=[...'0123456789:'].map(c=>{s.textContent=c.repeat(10);return +(s.offsetWidth/10).toFixed(1)});s.remove();return r})()"},
+{"name":"g1","scale":2,"js":"TL.data('base');TL.env('theme=light');TL.env('w=412');TL.env('fs=1');UI.stack=[];startRoutine(S.routines[2].id);null"},
+{"name":"g2","scale":2,"js":"lastTap={};ACT.check(S.active.items[0].id+','+S.active.items[0].sets[0].id);UI.stack=[{n:'timer'}];render();null"}]

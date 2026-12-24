@@ -1,0 +1,8 @@
+[{"name":"z1","js":"TL.data('base');TL.env('theme=light');TL.env('w=320');TL.env('fs=2');startRoutine(S.routines[2].id);S.active.items[0].sets.splice(2,0,{...clone(S.active.items[0].sets[1]),id:uid(),k:'d'});render();document.querySelector('.scroll').scrollTop=330;null"},
+{"name":"z2","js":"ACT.plate(S.active.items[0].id);null"},
+{"name":"z3","js":"UI.sheet=null;TL.env('w=360');TL.env('fs=1.3');document.querySelector('.scroll').scrollTop=0;null"},
+{"name":"z4","js":"TL.env('w=412');TL.env('fs=1');TL.env('theme=dark');lastTap={};S.active.items[0].sets[1].w=90;ACT.check(S.active.items[0].id+','+S.active.items[0].sets[0].id);lastTap={};ACT.check(S.active.items[0].id+','+S.active.items[0].sets[1].id);null"},
+{"name":"z5","js":"lastTap={};ACT.check(S.active.items[0].id+','+S.active.items[0].sets[2].id);ACT.finish();ACT.sFinish();null"},
+{"name":"z6","js":"UI.stack=[];ACT.exercise(exByName('바벨 벤치프레스'));top_().gr='all';render();document.querySelector('.scroll').scrollTop=430;null"},
+{"name":"z7","js":"UI.stack=[];TL.env('w=320');TL.env('fs=2');TL.env('theme=light');ACT.tab('home');null"},
+{"name":"z8","js":"ACT.exercise(exByName('바벨 벤치프레스'));top_().gr='all';render();document.querySelector('.scroll').scrollTop=1000;null"}]

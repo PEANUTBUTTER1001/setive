@@ -1,0 +1,12 @@
+[{"name":"n1","js":"TL.data('base');TL.env('theme=light');TL.env('fs=1');TL.env('w=412');TL.env('notif=on');null"},
+{"name":"n2","js":"startRoutine(S.routines[2].id);(()=>{const it=S.active.items[0];it.sets.splice(2,0,{...clone(it.sets[1]),id:uid(),k:'d',w:60});render()})();null"},
+{"name":"n3","js":"document.querySelector('.set.now .sn').click();null"},
+{"name":"n4","js":"UI.sheet=null;ACT.plate(S.active.items[0].id);null"},
+{"name":"n5","js":"UI.sheet.w='83';render();null"},
+{"name":"n6","js":"UI.sheet=null;dropActive();UI.stack=[];ACT.exercise(exByName('바벨 벤치프레스'));null"},
+{"name":"n7","js":"UI.stack=[{n:'record',id:S.workouts[0].id,fresh:true}];scr.record=0;render();null"},
+{"name":"n8","js":"document.querySelector('.scroll').scrollTop=520;null"},
+{"name":"n9","js":"TL.data('empty');null"},
+{"name":"n10","js":"ACT.starter('split3');null"},
+{"name":"n11","js":"ACT.starterAdd('split3');null"},
+{"name":"n12","js":"UI.stack=[];TL.data('base');ACT.plates();null"}]

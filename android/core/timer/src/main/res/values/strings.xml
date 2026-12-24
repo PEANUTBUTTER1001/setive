@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="timer_channel_ongoing">진행 중인 휴식</string>
+    <string name="timer_channel_ongoing_desc">남은 시간과 조작 버튼</string>
+    <string name="timer_channel_end">휴식 종료</string>
+    <string name="timer_channel_end_desc">휴식이 끝나면 알림</string>
+    <string name="timer_name">휴식 타이머</string>
+    <string name="timer_name_paused">멈춤 · 휴식 타이머</string>
+    <string name="timer_left">%1$s 남음</string>
+    <string name="timer_over">휴식 끝</string>
+    <string name="timer_pause">일시정지</string>
+    <string name="timer_resume">재개</string>
+    <string name="timer_plus">+15초</string>
+    <string name="timer_minus">−15초</string>
+    <string name="timer_end">종료</string>
+</resources>
