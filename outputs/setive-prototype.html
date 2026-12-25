@@ -216,13 +216,13 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 }
 .device{
   --bg:#eef1f6;--surface:#fff;--sunken:#e9edf5;--move:#2350e8;--move2:#9bb1fb;--fig:#aeb8c6;--fig2:#8390a2;--fig3:#95a1b2;--prop:#d3dae4;--gear:#1b2230;--tile:#e2e8f3;--m1:#c3d0fb;--m2:#8fa7f8;--m3:#547af3;--m4:#1f49d8;--ink:#14181d;--ink2:#4d5762;--line:#ced5dc;--ctl:#7d8894;
-  --cta:#2350e8;--on-cta:#fff;--rest:#ffc51f;--on-rest:#1a1400;--rest-dim:#d99e00;--rest-off:#1a140026;
+  --cta:#2350e8;--on-cta:#fff;--rest:#ffc51f;--on-rest:#1a1400;--rest-dim:#d99e00;--rest-off:#1a140026;--cta-off:#ffffff47;
   --tm:#2350e8;--wt:#b04500;--rp:#9a1fa8;--now:#e3eafd;--rest-soft:#fff1c4;--edge:#8f9ba8;--ink3:#5f6a76;--soft:#dfe7fc;--on-danger:#fff;--sun:#a86400;--moon:#5a4bc4;--done:#0b6e46;--done-bg:#d3eadd;--danger:#b8242a;--danger-bg:#f8dfde;--focus:#1b52cf;--sel-bg:#dbe5fb;
   --snk:#ffc51f;--scrim:#000000a0;--shadow:0 10px 30px #14181d2e;color-scheme:light;
 }
 .device[data-theme=dark]{
   --bg:#0c0f15;--surface:#181d26;--sunken:#242b37;--move:#7d9aff;--move2:#41569f;--fig:#667283;--fig2:#475263;--fig3:#7c899b;--prop:#333c4a;--gear:#e6ebf3;--tile:#222937;--m1:#2f3f78;--m2:#4a62b8;--m3:#6f8df5;--m4:#a9bcff;--ink:#f0f3f5;--ink2:#a9b4be;--line:#343c45;--ctl:#7f8b97;
-  --cta:#8ba4ff;--on-cta:#0b1230;--rest:#ffc51f;--on-rest:#1a1400;--rest-dim:#d99e00;--rest-off:#1a140030;
+  --cta:#8ba4ff;--on-cta:#0b1230;--rest:#ffc51f;--on-rest:#1a1400;--rest-dim:#d99e00;--rest-off:#1a140030;--cta-off:#0b123038;
   --tm:#8ba4ff;--wt:#e77412;--rp:#ee6bd3;--now:#202c4b;--rest-soft:#3b3012;--edge:#5a6673;--ink3:#97a3af;--soft:#22335a;--on-danger:#2b0605;--sun:#ffc51f;--moon:#b5abff;--done:#5fd39b;--done-bg:#173a2a;--danger:#ff938c;--danger-bg:#46201f;--focus:#91b4ff;--sel-bg:#22335a;
   --snk:#8a5600;--scrim:#000000a0;--shadow:0 10px 30px #000000a0;color-scheme:dark;
 }
@@ -358,6 +358,8 @@ svg.rs{color:var(--sun)}
 .dock .acts .k{background:var(--on-rest);color:var(--rest)}
 .dock.paused{background:var(--surface);color:var(--ink);border-top:3px solid var(--rest-dim);--bk:var(--ctl);--bo:var(--line)}
 .dock.paused .acts .k{background:var(--cta);color:var(--on-cta)}
+.dock.set_,.tm .face.set_{background:var(--cta);color:var(--on-cta);--bk:var(--on-cta);--bo:var(--cta-off)}.dock.set_ .acts .k{background:var(--on-cta);color:var(--cta)}
+.dock.paused.ps{border-top-color:var(--cta)}
 .dock.over{background:var(--cta);color:var(--on-cta);display:flex;align-items:center;gap:.75rem}
 .dock.over p{flex:1;min-width:0;line-height:1.3}
 .dock.over b{display:block;font-size:1.125rem}
@@ -435,7 +437,8 @@ svg.rs{color:var(--sun)}
 .set.done .ck{color:var(--done)}.set.done .ck svg.i{width:1.625rem;height:1.625rem;stroke-width:3}
 .ck[aria-disabled]{cursor:default}
 .quick{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,1fr);gap:.375rem}
-.quick.two{grid-template-columns:1fr 1fr}
+.quick.two{grid-template-columns:1fr 1fr}.quick.tmr{grid-template-columns:1fr 1fr 1.75fr}
+.quick .tgo{display:flex;align-items:center;justify-content:center;gap:.375rem;background:var(--surface);color:var(--cta);border:1.5px solid var(--cta);font-family:var(--txt);line-height:1.2}.quick .tgo svg.i{width:1.125rem;height:1.125rem}.quick button:disabled{opacity:.4}.vin:disabled{opacity:1}
 .quick button{min-height:3rem;border-radius:var(--r-m);font:700 1rem/1.1 var(--num);text-align:center;padding:.25rem}
 .set .err{grid-column:1/-1}
 .pop .ck{animation:pop .28s ease-out}
@@ -518,7 +521,7 @@ svg.rs{color:var(--sun)}
   .set{grid-template-areas:"n p c" "a a a" "b b b"}
   .set.one .v1{grid-area:2/1/3/4}
   .tc{grid-template-columns:1fr 1fr}.tc .btn:nth-child(2){order:-1;grid-column:1/-1}
-  .t3{grid-template-columns:1fr}
+  .t3,.t3.t2{grid-template-columns:1fr}.quick.tmr{grid-template-columns:1fr 1fr}.quick .tgo{grid-column:1/-1}
   .tc .btn,.t3 .btn{min-height:48px;padding-inline:.25rem}
   .tm .face{padding:.75rem}
   .ms{flex-wrap:wrap}.ms input{width:3.25rem;padding-inline:.25rem}
@@ -541,7 +544,7 @@ svg.rs{color:var(--sun)}
 .tc{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:.5rem;margin-top:.875rem}
 .tc .btn{min-height:3.75rem;font-size:1.0625rem}
 .t3{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-top:.5rem}
-.t3 .btn{padding-inline:.25rem}
+.t3 .btn{padding-inline:.25rem}.t3.t2{grid-template-columns:1fr 1fr}
 .ms{display:flex;align-items:center;gap:.5rem}
 .ms input{width:5rem;min-width:0;text-align:center}
 .ms.wh{margin-top:.5rem}.ms.wh b{flex:none;width:2.5rem}
@@ -715,6 +718,7 @@ svg.i{transition:transform .15s}svg.rot{transform:rotate(90deg)}
 .hud{position:absolute;left:.625rem;right:.625rem;top:42px;z-index:45;animation:dn .2s ease-out}
 .hud .ntf{box-shadow:var(--shadow);border:1px solid var(--line)}
 .pip{position:absolute;z-index:35;left:0;top:0;width:200px;height:118px;border-radius:18px;background:#ffc51f;color:#1a1400;box-shadow:0 8px 24px #0007;touch-action:none;cursor:grab;overflow:hidden;--bk:#1a1400;--bo:#1a140026;user-select:none}
+.pip.set_{background:#2350e8;color:#fff;--bk:#fff;--bo:#ffffff47}
 .pip.pz{background:#20262c;color:#f0f3f5;--bk:#a9b4be;--bo:#3b454f}
 .pip .pb{position:absolute;inset:0;padding:10px 14px 12px;display:flex;flex-direction:column;width:100%}
 .pip .pb small{font-size:12px;font-weight:700;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
@@ -1387,28 +1391,35 @@ const norm=(e,s)=>{if(has(e,'w'))s.w=N(s.w);if(has(e,'r'))s.r=N(s.r);if(has(e,'t
 /* ===== D. 타이머 (종료 시각 기준, 한 번에 하나) ===== */
 const live=()=>S.timer&&(S.timer.st==='run'||S.timer.st==='pause');
 const left=(t=S.timer)=>!t?0:t.st==='run'?Math.max(0,Math.ceil((t.endAt-Date.now())/1000)):t.left;
-function timerName(t){if(t.kind==='solo')return'휴식 타이머';const a=S.active,it=a&&a.items.find(i=>i.id===t.itemId);if(!it)return a?a.name:'휴식';const st=it.sets.find(s=>s.id===t.setId);return ex(it.exId).name+' '+(st&&st.k==='u'?'워밍업':doneN(it)+(a.routineId?'/'+mainN(it.sets):'세트 완료'))}
-function startTimer(kind,sec,itemId,setId){
-  S.timer={id:uid(),kind,init:sec,span:sec,st:'run',endAt:Date.now()+sec*1000,left:sec,itemId:itemId||null,setId:setId||null,noteOff:false,pipOff:false};
-  S.ended=null;UI.hud=null;say(`휴식 ${dur(sec)} 시작`);
+/* 시간형 세트를 재는 타이머는 kind 'set'. 앞에 준비 5초가 붙고, span은 잴 시간 */
+const PREP=5,timing=()=>live()&&S.timer.kind==='set',prepping=()=>timing()&&left()>S.timer.span,shown=()=>prepping()?left()-S.timer.span:left();
+const setLabel=(it,s)=>ex(it.exId).name+' '+slotName(it.sets,it.sets.indexOf(s));
+function timerName(t){if(t.kind==='solo')return'휴식 타이머';if(t.kind==='set'){const[it,s]=findSet(t.itemId,t.setId);return s?setLabel(it,s):'운동 시간'}const a=S.active,it=a&&a.items.find(i=>i.id===t.itemId);if(!it)return a?a.name:'휴식';const st=it.sets.find(s=>s.id===t.setId);return ex(it.exId).name+' '+(st&&st.k==='u'?'워밍업':doneN(it)+(a.routineId?'/'+mainN(it.sets):'세트 완료'))}
+function startTimer(kind,sec,itemId,setId,ago=0){
+  const all=sec+(kind==='set'?PREP:0);
+  S.timer={id:uid(),kind,init:sec,span:sec,st:'run',endAt:Date.now()-ago+all*1000,left:all,itemId:itemId||null,setId:setId||null,noteOff:false,pipOff:false};
+  S.ended=null;UI.hud=null;say(kind==='set'?`준비 ${PREP}초 뒤 ${dur(sec)} 시작`:`휴식 ${dur(sec)} 시작`);
 }
 function killTimer(){S.timer=null;if(UI.pip==='timer'){UI.pip=null;UI.pipMenu=false}}
 function adjust(d){
-  const t=S.timer;if(!live())return;const l=left()+d;
-  if(l<=0)return expire();
-  t.span=Math.max(t.span+d,l);if(t.st==='run')t.endAt+=d*1000;else t.left=l;t.left=l;say('남은 시간 '+dur(l));
+  const t=S.timer;if(!live())return;const l=left()+d,set=t.kind==='set';
+  if(prepping()&&t.span+d<1)return;
+  if(l<=0)return set?stopSet():expire();
+  t.span=set?t.span+d:Math.max(t.span+d,l);if(t.st==='run')t.endAt+=d*1000;else t.left=l;t.left=l;say('남은 시간 '+dur(l));
 }
-function toggleT(){const t=S.timer;if(!live())return;if(t.st==='run'){t.left=left();t.st='pause';say('휴식 멈춤')}else{t.endAt=Date.now()+t.left*1000;t.st='run';say('휴식 다시 시작')}}
+function toggleT(){const t=S.timer;if(!live())return;if(t.st==='run'){t.left=left();t.st='pause';say(t.kind==='set'?'멈춤':'휴식 멈춤')}else{t.endAt=Date.now()+t.left*1000;t.st='run';say(t.kind==='set'?'다시 시작':'휴식 다시 시작')}}
+/* 꺼져 있던 동안 끝난 타이머. 재던 세트는 끝난 시각으로 완료 */
+function catchUp(){const t=S.timer;if(!t||t.st!=='run'||t.endAt>Date.now())return;t.st='over';if(t.kind==='set')finishTimed(t)}
 const away=()=>UI.where!=='app'||UI.locked;
 function expire(){
   const t=S.timer;if(!live())return;
   const name=t.kind==='solo'?'휴식 타이머':timerName(t);t.st='over';
-  S.ended={id:t.id,kind:t.kind,at:Date.now()};
-  if(UI.pip==='timer'){UI.pip=null;UI.pipMenu=false}
+  const set=t.kind==='set',end={id:t.id,kind:t.kind,at:Date.now(),...(set?{name,sec:t.span}:{})};S.ended=end;
+  if(UI.pip==='timer'&&t.kind!=='set'){UI.pip=null;UI.pipMenu=false}
   const aw=away(),got=!aw||(ENV.notif==='on'&&ENV.chEnd);
   if(aw&&got&&!UI.shade)UI.hud=t.id;
   if(got&&S.settings.sound&&ENV.ring==='sound')beep();if(got&&S.settings.vib&&ENV.ring!=='mute'&&navigator.vibrate)try{navigator.vibrate([200,100,200])}catch(e){}
-  say('휴식 끝. '+name);persist();render();
+  say((set?'운동 시간 끝. ':'휴식 끝. ')+name);if(set){finishTimed(t);S.ended=end;if(aw&&got&&!UI.shade)UI.hud=t.id}persist();render();
   if(UI.hud)setTimeout(()=>{if(UI.hud===t.id){UI.hud=null;render()}},6000);
 }
 let AC;function beep(){try{AC=AC||new(window.AudioContext||webkitAudioContext)();[0,.22].forEach(o=>{const a=AC.createOscillator(),g=AC.createGain();a.frequency.value=880;g.gain.setValueAtTime(.12,AC.currentTime+o);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+o+.18);a.connect(g).connect(AC.destination);a.start(AC.currentTime+o);a.stop(AC.currentTime+o+.2)})}catch(e){}}
@@ -1457,21 +1468,45 @@ function check(iid,sid){
   /* 세트는 앞에서부터 차례로만 완료 */
   const turn=it.sets.findIndex(x=>!x.done);if(!s.done&&it.sets[turn]!==s){snack(`${slotName(it.sets,turn)}부터 완료할 수 있습니다`);return render()}
   lastTap={id:sid,t:now};
+  if(timing()&&S.timer.setId===sid)return stopSet();
   if(s.done){s.done=false;delete s.doneAt;if(S.timer&&S.timer.setId===sid)killTimer();say('세트 완료 취소');return commit()}
   const e=ex(it.exId),er=setErr(e,s);
   if(er){UI.errs[sid]=er;render();const f=document.querySelector(`[data-in="${iid},${sid},${er[1]}"]`);if(f)f.focus();return}
-  delete UI.errs[sid];norm(e,s);s.done=true;s.doneAt=now;UI.popId=sid;
+  complete(it,s,now);
+}
+/* 값을 확인한 세트를 완료하고 휴식으로 이어 감. 재다가 직접 끝냈으면 undo로 되돌릴 수 있음 */
+function complete(it,s,at,undo){
+  const e=ex(it.exId),iid=it.id,sid=s.id,turn=it.sets.indexOf(s);
+  delete UI.errs[sid];norm(e,s);s.done=true;s.doneAt=at;UI.popId=sid;
   if(it.sets.every(x=>x.done)){const nx=nextSet();if(nx)UI.openItem=nx.it.id}
-  if(S.settings.pr&&isMain(s)&&!ENV.recFail){const H=prScan(it.exId,S.active).filter(h=>h.s===s);if(H.length)snack('신기록 · '+H.map(h=>pName(h.e,h.m)+' '+pTxt(h.e,h.m,s)).join(', '),null,'cup')}
+  if(S.settings.pr&&isMain(s)&&!ENV.recFail){const H=prScan(it.exId,S.active).filter(h=>h.s===s);if(H.length){snack('신기록 · '+H.map(h=>pName(h.e,h.m)+' '+pTxt(h.e,h.m,s)).join(', '),undo,'cup');undo=null}}
+  if(undo)snack(`${setLabel(it,s)} 완료 · ${dur(s.t)}`,undo);
+  /* 다른 세트를 재고 있으면 휴식을 시작하지 않고 계속 잼 */
+  if(timing()&&S.timer.setId!==sid)return commit();
   /* 다음이 드롭이면 쉬지 않고 이어 감. 남아 있던 세트 휴식은 끝내고 독립 타이머는 유지 */
-  const nx=it.sets[turn+1];if(nx&&nx.k==='d'&&!nx.done){if(S.timer&&(S.timer.kind==='rest'||S.timer.st==='over'))killTimer();S.ended=null;return commit()}
-  const run=()=>{if(S.settings.auto)startTimer('rest',restFor(it),iid,sid);commit()};
+  const nx=it.sets[turn+1];if(nx&&nx.k==='d'&&!nx.done){if(S.timer&&(S.timer.kind!=='solo'||S.timer.st==='over'))killTimer();S.ended=null;return commit()}
+  const ago=Date.now()-at,rest=restFor(it),run=()=>{if(S.settings.auto&&ago<rest*1000)startTimer('rest',rest,iid,sid,ago);else if(S.timer&&S.timer.kind==='set')killTimer();commit()};
   if(S.settings.auto&&live()&&S.timer.kind==='solo'){persist();return confirm_('세트 휴식을 시작하시겠습니까?','세트는 저장했습니다.\n진행 중인 휴식 타이머를 끝냅니다.',[['세트 휴식 시작','p',run],['지금 타이머 유지','s',()=>commit()]])}
   if(!S.settings.auto&&S.timer&&S.timer.st==='over')S.timer=null;
-  if(S.settings.auto)run();else commit();
+  run();
 }
+/* 시간형 세트 재기. 목표 시간이 되면 저절로 완료하고, 먼저 끝내면 잰 만큼 기록 */
+function timeSet(iid,sid){
+  const[it,s]=findSet(iid,sid);if(!s||s.done||s!==it.sets.find(x=>!x.done))return;const e=ex(it.exId),er=setErr(e,s)||(N(s.t)>3600?['60분까지 잴 수 있습니다','t']:null);
+  if(er){UI.errs[sid]=er;return render()}
+  delete UI.errs[sid];const go=()=>askNotif(()=>{startTimer('set',N(s.t),iid,sid);lastTap={id:'time',t:Date.now()};commit()});
+  if(live()&&S.timer.kind!=='rest')return confirm_('운동 시간을 재시겠습니까?',S.timer.kind==='set'?'지금 재고 있는 세트는 기록되지 않습니다.':'진행 중인 휴식 타이머를 끝냅니다.',[['시간 재기','p',go],['지금 타이머 유지','s']]);
+  go();
+}
+function stopSet(){
+  if(!timing())return;const t=S.timer,sec=prepping()?0:t.span-left(),[it,s]=findSet(t.itemId,t.setId);
+  if(sec<1||!s){killTimer();say('시간 재기 취소');return commit()}
+  const was=clone(s),iid=it.id;lastTap={id:s.id,t:Date.now()};s.t=sec;t.st='over';
+  complete(it,s,Date.now(),()=>{const[,x]=findSet(iid,was.id);if(!x)return;Object.assign(x,was);delete x.doneAt;if(S.timer&&S.timer.setId===was.id)killTimer();UI.openItem=iid;commit()});
+}
+function finishTimed(t){const[it,s]=findSet(t.itemId,t.setId);if(!s||s.done)return killTimer();lastTap={id:'time',t:Date.now()};s.t=t.span;complete(it,s,t.endAt)}
 function withUndo(msg,fn){const a=clone(S.active),t=clone(S.timer);fn();snack(msg,()=>{S.active=a;if(t&&(!S.timer||S.timer.id===t.id))S.timer=t;commit()});commit()}
-function dropActive(){S.active=null;if(S.timer&&S.timer.kind==='rest')killTimer()}
+function dropActive(){S.active=null;if(S.timer&&S.timer.kind!=='solo')killTimer()}
 /* 종료를 잊은 운동: 마지막 세트를 완료하고 1시간이 넘게 지났으면 그 시각 */
 const lateAt=()=>{const t=Math.max(0,...S.active.items.flatMap(i=>i.sets).map(s=>s.done&&s.doneAt||0));return t&&Date.now()-t>36e5?t:null};
 const lateTxt=t=>`마지막 세트를 ${dk(t)===dk(Date.now())?'':dt(t)+' '}${hm(t)}에 완료했습니다.`;
@@ -1540,7 +1575,7 @@ function goto_(w){
   commit();
 }
 function showPip(){if(!ENV.pip||!live())return;if(UI.pip==='video')UI.vid.play=false;UI.pip='timer';UI.pipMenu=false}
-function openFromNote(kind){goto_('app');if(kind==='rest'&&S.active)UI.stack=[{n:'workout'}];else if(kind==='solo')UI.stack=[{n:'timer'}];const it=S.timer&&S.timer.itemId;if(it&&S.active){const i=S.active.items.find(x=>x.id===it);if(i&&!i.sets.every(s=>s.done))UI.openItem=it}render()}
+function openFromNote(kind){goto_('app');if(kind!=='solo'&&S.active)UI.stack=[{n:'workout'}];else if(kind==='solo')UI.stack=[{n:'timer'}];const it=S.timer&&S.timer.itemId;if(it&&S.active){const i=S.active.items.find(x=>x.id===it);if(i&&!i.sets.every(s=>s.done))UI.openItem=it}render()}
 function back(){
   if(UI.locked)return;
   if(UI.sheet){UI.sheet=null;return render()}
@@ -1687,7 +1722,8 @@ const sw=(on,label,a,p)=>`<button class="sw" role="switch" aria-checked="${!!on}
 const chips=(arr,cur,a)=>`<div class="fchips">${arr.map(([v,l])=>`<button class="fc" aria-pressed="${cur===v}" ${A(a,v)}>${esc(l)}</button>`).join('')}</div>`;
 const bar=(t,acts='')=>`<header class="bar">${ib('back','뒤로','pop')}<h1>${t}</h1>${acts}</header>`;
 const blocks=()=>`<div class="blocks" data-blocks aria-hidden="true"></div>`;
-const T=(k='left')=>`<span data-tt="${k}">${k==='left'?mmss(left()):''}</span>`;
+const T=(k='left')=>`<span data-tt="${k}">${k==='left'?mmss(shown()):''}</span>`;
+const phase=t=>t.st==='pause'?'멈춤 · ':prepping()?'준비 · ':'';
 function print_(w){const max={};return`<div class="print" aria-hidden="true">${w.items.map(i=>{const e=ex(i.exId),Z=i.sets.filter(s=>s.k!=='u'),m=Math.max(...Z.map(s=>mag(e,s)||0),1);return!Z.length?'':`<span>${Z.map(s=>`<i style="height:${Math.max(12,Math.round(mag(e,s)/m*100))}%"></i>`).join('')}</span>`}).join('')}</div>`}
 function setBars(e,sets,prev){
   const m=Math.max(...sets.map(s=>mag(e,s)||0),...(prev||[]).map(s=>mag(e,s)||0),1),K=slots(sets),B=prev?slotMap(prev):{};
@@ -1711,9 +1747,9 @@ function dock(full){
   if(!t)return full?`<div class="dock idle"><span class="muted">${nowDrop()?'쉬지 않고 드롭 세트':'휴식 '+dur(curRest())}</span>${btn(ic('timer','rs')+'휴식 시작','manual',undefined,'t')}</div>`:'';
   if(t.st==='ready')return full?`<div class="dock idle"><span class="num" style="font-size:1.5rem;font-weight:700">${mmss(t.left)}</span>${btn(ic('play')+'시작','restart',undefined,'t')}</div>`:'';
   if(t.st==='over'){const n=t.kind==='rest'&&nextSet();return`<div class="dock over"><p><b>휴식 끝</b>${n?esc(ex(n.it.exId).name)+' '+slotName(n.it.sets,n.x)+' 차례':t.kind==='rest'&&S.active?'남은 세트 없음':'휴식 타이머'}</p>${t.kind==='solo'?ib('reset','다시 시작','restart'):''}${ib('x','닫기','endT')}</div>`}
-  const pz=t.st==='pause',nm=esc(timerName(t));
-  if(!full)return`<div class="dock mini ${pz?'paused':''}"><button class="time" ${A('timer')} aria-label="타이머 크게 보기">${T()}</button><div class="lab2"><span class="cl2">${pz?'멈춤 · ':''}${nm}</span>${blocks()}</div>${ib(pz?'play':'pause',pz?'재개':'일시정지','toggleT')}</div>`;
-  return`<div class="dock ${pz?'paused':''}"><div class="r1"><button class="time" ${A('timer')} aria-label="타이머 크게 보기">${T()}</button><div class="lab2">${pz?'<b>멈춤</b><br>':''}<span class="cl2">${nm}</span></div>${ENV.pip?ib('pip','작은 창으로 보기','pipNow'):''}</div>${blocks()}<div class="acts"><button ${A('adj',-15)} aria-label="15초 줄이기">−15초</button><button class="k" ${A('toggleT')}>${pz?'재개':'일시정지'}</button><button ${A('adj',15)} aria-label="15초 늘리기">+15초</button><button ${A('endT')}>${t.kind==='solo'?'종료':'건너뛰기'}</button></div></div>`;
+  const pz=t.st==='pause',nm=esc(timerName(t)),set=t.kind==='set',cls=pz?set?'paused ps':'paused':set?'set_':'';
+  if(!full)return`<div class="dock mini ${cls}"><button class="time" ${A('timer')} aria-label="타이머 크게 보기">${T()}</button><div class="lab2"><span class="cl2">${phase(t)}${nm}</span>${blocks()}</div>${ib(pz?'play':'pause',pz?'재개':'일시정지','toggleT')}</div>`;
+  return`<div class="dock ${cls}"><div class="r1"><button class="time" ${A('timer')} aria-label="타이머 크게 보기">${T()}</button><div class="lab2">${pz||prepping()?`<b>${pz?'멈춤':'준비'}</b><br>`:''}<span class="cl2">${nm}</span></div>${ENV.pip?ib('pip','작은 창으로 보기','pipNow'):''}</div>${blocks()}<div class="acts"><button ${A('adj',-15)} aria-label="15초 줄이기">−15초</button><button class="k" ${A('toggleT')}>${pz?'재개':'일시정지'}</button><button ${A('adj',15)} aria-label="15초 늘리기">+15초</button>${set?`<button ${A('stopSet')}>그만하기</button>`:`<button ${A('endT')}>${t.kind==='solo'?'종료':'건너뛰기'}</button>`}</div></div>`;
 }
 const nowDrop=()=>{const n=nextSet();return!!n&&n.s.k==='d'&&n.x>0&&n.it.sets[n.x-1].done};
 const curRest=()=>{const n=nextSet(),it=S.active&&(S.active.items.find(i=>i.id===UI.openItem)||(n&&n.it));return it?restFor(it):S.settings.rest};
@@ -1758,7 +1794,7 @@ function vRoutines(){
   ${hgo('종목 찾아보기','browse',undefined,'전체 '+allEx().length+'개')}${partNav()}<ul class="rows" style="margin-top:1rem"><li><button class="opt" ${A('myEx')}><span class="x"><b>내 종목</b></span>${S.exercises.length?`<span class="muted">${S.exercises.length}개</span>`:''}${ic('right')}</button></li></ul></div>`;
 }
 const kindBtn=(it,s,x)=>{const K=slots(it.sets)[x];return`<button class="sn ${isMain(s)?'':'kx'}" aria-label="${K.name} 종류 바꾸기" ${A('dKind',it.id+','+s.id)}>${K.sn}</button>`};
-const setFields=(e,s,key,cls='')=>{const f=(k,lab,mode)=>`<input class="vin k${k} ${UI.errs[s.id]&&UI.errs[s.id][1]===k?'bad':''}" id="f-${key}-${k}" data-in="${key},${k}" inputmode="${mode}" autocomplete="off" maxlength="7" placeholder="–" value="${esc(k==='w'?wv(s):s[k])}" aria-label="${lab}" ${UI.errs[s.id]?'aria-invalid="true"':''}>`;
+const setFields=(e,s,key,at='')=>{const f=(k,lab,mode)=>`<input class="vin k${k} ${UI.errs[s.id]&&UI.errs[s.id][1]===k?'bad':''}" id="f-${key}-${k}" data-in="${key},${k}" inputmode="${mode}" autocomplete="off" maxlength="7" placeholder="–" value="${esc(k==='w'?wv(s):s[k])}" aria-label="${lab}" ${UI.errs[s.id]?'aria-invalid="true"':''} ${at}>`;
   return[has(e,'w')?[f('w',(e.type==='s'?'보조 중량 ':e.type==='a'?'추가 중량 ':'중량 ')+unit(),'decimal'),unit()]:null,has(e,'r')?[f('r','횟수','numeric'),'회']:null,has(e,'t')?[f('t','시간 초','numeric'),'초']:null].filter(Boolean)};
 function vRoutine(p){
   const d=p.d;
@@ -1791,8 +1827,8 @@ function vExForm(p){
 /* --- 운동 진행 --- */
 function delta(e,s,p){if(!p||!s.done)return'';const u=unit();if(has(e,'w')){const d=conv(N(s.w),s.u,u)-conv(N(p.w),p.u,u);if(Math.abs(d)>.05)return(d>0?'▲ ':'▼ ')+f1(Math.abs(Math.round(d*10)/10))+u}const d=e.type==='t'?s.t-p.t:s.r-p.r;return d?(d>0?'▲ ':'▼ ')+Math.abs(d)+(e.type==='t'?'초':'회'):'같음'}
 function setRow(it,s,i,e,pv,now){
-  const f=setFields(e,s,it.id+','+s.id),er=UI.errs[s.id],K=slots(it.sets)[i],p=pv&&pv[K.key],stp=unit()==='kg'?2.5:5,q=(k,d,l)=>`<button class="c${k==='t'?'t':k}" ${A('step',[it.id,s.id,k,d])}>${l}</button>`,dl=delta(e,s,p);
-  return`<div class="set ${f.length<2?'one':''} ${s.done?'done':''} ${now?'now':''} ${UI.popId===s.id?'pop':''}" data-set="${s.id}"><button class="sn ${isMain(s)?'':'kx'}" aria-label="${K.name} 메뉴" ${A('setMenu',it.id+','+s.id)}>${K.sn}</button><div class="pv">${p?esc(setTxt(e,p)):'<span aria-label="지난 기록 없음">–</span>'}${dl?`<em class="${dl[0]==='▲'?'cd':''}">${dl}</em>`:''}</div>${f.map(([h,u],x)=>`<div class="vw v${x+1}" data-u="${u}">${h}</div>`).join('')}<button class="ck" ${s.done||now?`aria-pressed="${!!s.done}"`:'aria-disabled="true"'} aria-label="${K.name} ${s.done?'완료 취소':now?'완료':'대기'}" ${A('check',it.id+','+s.id)}>${ic(s.done||now?'check':'ci')}</button>${now?`<div class="quick ${f.length<2?'two':''}">${has(e,'w')?q('w',-stp,'−'+stp+unit())+q('w',stp,'+'+stp+unit()):''}${has(e,'r')?q('r',-1,'−1회')+q('r',1,'+1회'):''}${has(e,'t')?q('t',-5,'−5초')+q('t',5,'+5초'):''}</div>`:''}${er?`<p class="err" role="alert">${ic('alert')}${er[0]}</p>`:''}</div>`;
+  const on=timing()&&S.timer.setId===s.id,f=setFields(e,s,it.id+','+s.id,on?'disabled':''),er=UI.errs[s.id],K=slots(it.sets)[i],p=pv&&pv[K.key],stp=unit()==='kg'?2.5:5,q=(k,d,l)=>`<button class="c${k==='t'?'t':k}" ${on?'disabled':''} ${A('step',[it.id,s.id,k,d])}>${l}</button>`,dl=delta(e,s,p);
+  return`<div class="set ${f.length<2?'one':''} ${s.done?'done':''} ${now?'now':''} ${UI.popId===s.id?'pop':''}" data-set="${s.id}"><button class="sn ${isMain(s)?'':'kx'}" aria-label="${K.name} 메뉴" ${A('setMenu',it.id+','+s.id)}>${K.sn}</button><div class="pv">${p?esc(setTxt(e,p)):'<span aria-label="지난 기록 없음">–</span>'}${dl?`<em class="${dl[0]==='▲'?'cd':''}">${dl}</em>`:''}</div>${f.map(([h,u],x)=>`<div class="vw v${x+1}" data-u="${u}">${h}</div>`).join('')}<button class="ck" ${s.done||now?`aria-pressed="${!!s.done}"`:'aria-disabled="true"'} aria-label="${K.name} ${s.done?'완료 취소':now?'완료':'대기'}" ${A('check',it.id+','+s.id)}>${ic(s.done||now?'check':'ci')}</button>${now?`<div class="quick ${has(e,'t')?'tmr':f.length<2?'two':''}">${has(e,'w')?q('w',-stp,'−'+stp+unit())+q('w',stp,'+'+stp+unit()):''}${has(e,'r')?q('r',-1,'−1회')+q('r',1,'+1회'):''}${has(e,'t')?q('t',-5,'−5초')+q('t',5,'+5초')+(on?`<button class="tgo" ${A('stopSet')}>그만하기</button>`:`<button class="tgo" aria-label="${K.name} 시간 재기" ${A('timeSet',it.id+','+s.id)}>${ic('play','f')}시작</button>`):''}</div>`:''}${er?`<p class="err" role="alert">${ic('alert')}${er[0]}</p>`:''}</div>`;
 }
 /* 운동 중 바로 고르기: 자주 한 종목부터. 누르면 곧바로 추가하고 펼침 */
 function quickPick(a){
@@ -1815,10 +1851,10 @@ function vWorkout(){
 function vTimer(){
   const t=S.timer,on=live(),st=t&&t.st,pre=UI.solo??S.settings.rest;
   if(!t||st==='ready'){const v=t?t.left:pre;return`${bar('휴식 타이머')}<div class="scroll" data-sk="timer"><div class="tm"><div class="face idle"><p class="st">대기 중</p><p class="big">${mmss(v)}</p></div><div style="margin-top:1rem">${presets('pick',v)}</div><div class="fld"><span class="lab">직접 입력</span><div class="ms"><input class="in num" id="tmin" data-ms="m" inputmode="numeric" maxlength="2" aria-label="분" value="${Math.floor(v/60)}">분<input class="in num" id="tsec" data-ms="s" inputmode="numeric" maxlength="2" aria-label="초" value="${v%60}">초</div></div>${UI.msErr?`<p class="err" role="alert" style="margin-top:.5rem">${ic('alert')}1초부터 60분까지 입력할 수 있습니다</p>`:''}${btn(ic('play','f')+'시작','soloGo',undefined,'p w','style="margin-top:1.25rem;min-height:3.75rem;font-size:1.125rem"')}</div></div>`}
-  const solo=t.kind==='solo',pz=st==='pause';
-  return`${bar(solo?'휴식 타이머':'휴식')}<div class="scroll" data-sk="timer"><div class="tm"><div class="face ${pz||st==='over'?'off':''}"><p class="st">${st==='over'?ic('check')+'휴식 끝':pz?ic('pause')+'멈춤':solo?'휴식 중':esc(timerName(t))}</p><p class="big">${T()}</p>${blocks()}</div>
+  const solo=t.kind==='solo',set=t.kind==='set',pz=st==='pause';
+  return`${bar(set?'운동 시간':solo?'휴식 타이머':'휴식')}<div class="scroll" data-sk="timer"><div class="tm"><div class="face ${pz||st==='over'?'off':set?'set_':''}"><p class="st">${st==='over'?ic('check')+'휴식 끝':pz?ic('pause')+'멈춤':solo?'휴식 중':phase(t)+esc(timerName(t))}</p><p class="big">${T()}</p>${blocks()}</div>
   ${on?`<div class="tc">${btn('−15초','adj',-15,'t','aria-label="15초 줄이기"')}${btn(ic(pz?'play':'pause',pz?'f':'')+(pz?'재개':'일시정지'),'toggleT')}${btn('+15초','adj',15,'t','aria-label="15초 늘리기"')}</div>`:''}
-  <div class="t3">${btn('초기화','reset',undefined,'t')}${btn('재시작','restart',undefined,'t')}${btn(st==='over'?'닫기':solo?'종료':'건너뛰기','endT',undefined,'t')}</div>
+  <div class="t3 ${set?'t2':''}">${set?btn('처음부터','restart',undefined,'t')+btn('그만하기','stopSet',undefined,'t'):btn('초기화','reset',undefined,'t')+btn('재시작','restart',undefined,'t')+btn(st==='over'?'닫기':solo?'종료':'건너뛰기','endT',undefined,'t')}</div>
   <p class="muted" style="font-size:.875rem;margin-top:.75rem">처음 설정 ${dur(t.init)}</p>${on&&ENV.pip?btn(ic('pip')+'작은 창으로 보기','pipNow',undefined,'t','style="align-self:flex-start;margin:.5rem 0 0 -.625rem"'):''}<div style="margin-top:.75rem">${notice()}</div></div></div>`;
 }
 /* --- 기록 --- */
@@ -1857,7 +1893,7 @@ const autoRow=()=>{const a=S.auto,s=sw(!!a,'자동 백업','auto');return a&&a.f
 function vSettings(){
   const s=S.settings,n=[S.workouts.length,S.routines.length,S.exercises.length],any=n.some(Boolean)||!!S.active;
   const sb=(l,a,c='s',x='')=>btn(l,a,undefined,c+' sm',x),tog=(t,sub,k)=>srow(t,sub,sw(s[k],t,'set',k));
-  const nOn=ENV.notif==='on',nWhy=!nOn?'다른 앱에서 남은 시간을 볼 수 없습니다.':!ENV.chGo?'남은 시간 알림이 꺼져 있습니다.':!ENV.chEnd?'휴식 종료 알림이 꺼져 있습니다.':'';
+  const nOn=ENV.notif==='on',nWhy=!nOn?'다른 앱에서 남은 시간을 볼 수 없습니다.':!ENV.chGo?'남은 시간 알림이 꺼져 있습니다.':!ENV.chEnd?'시간 종료 알림이 꺼져 있습니다.':'';
   return`<header class="bar top"><h1>설정</h1></header><div class="scroll set0" data-sk="settings">
   ${ssec('view','화면',srow('테마','',seg('테마',s.theme,[['sys','시스템'],['light','라이트',ic('sun','sun')],['dark','다크',ic('moon','moon')]],'theme'))+srow('글씨 크기','',seg('글씨 크기',String(s.text),[['0','기본'],['1','크게'],['2','아주 크게']],'text')))}
   ${ssec('data','백업',srow('백업 파일',S.lastBackup?'마지막 백업 '+dt(S.lastBackup):'기록은 이 휴대폰에만 있습니다.',sb('저장','export'))+autoRow()+srow('백업에서 복원','지금 기록을 백업 내용으로 바꿉니다.',sb('복원','import')))}
@@ -1870,7 +1906,7 @@ function vSettings(){
 const DOCS={
   help:['도움말',[
     ['운동 시작','홈에서 운동 시작을 누르면 운동 시간이 바로 올라갑니다.','같은 화면에서 종목을 골라 세트를 기록합니다.'],
-    ['세트 기록','중량과 횟수를 확인하고 오른쪽 체크를 누릅니다.','세트는 1세트부터 차례로 완료합니다.','지난 기록이 있으면 값이 미리 채워집니다.','세트 번호를 누르면 워밍업이나 드롭 세트로 바꾸고 복사하거나 삭제할 수 있습니다.','바벨과 스미스 종목은 원판을 누르면 한쪽에 끼울 원판을 계산합니다.'],
+    ['세트 기록','중량과 횟수를 확인하고 오른쪽 체크를 누릅니다.','세트는 1세트부터 차례로 완료합니다.','지난 기록이 있으면 값이 미리 채워집니다.','플랭크처럼 시간으로 기록하는 종목은 시작을 누르면 5초 뒤부터 시간을 재고, 목표 시간이 되면 자동으로 완료합니다.','세트 번호를 누르면 워밍업이나 드롭 세트로 바꾸고 복사하거나 삭제할 수 있습니다.','바벨과 스미스 종목은 원판을 누르면 한쪽에 끼울 원판을 계산합니다.'],
     ['휴식 타이머','세트를 완료하면 자동으로 시작합니다.','휴식 중에 15초씩 줄이거나 늘릴 수 있습니다.','다른 앱에서는 알림이나 작은 창으로 확인합니다.'],
     ['루틴','자주 하는 종목과 목표를 묶어 한 번에 시작합니다.','운동을 끝낸 뒤 그대로 루틴으로 저장할 수 있습니다.'],
     ['기록과 통계','날짜별 기록은 캘린더에, 기간과 부위별 합계는 통계에 있습니다.','워밍업은 세트 수와 볼륨에 넣지 않고, 드롭 세트는 앞 세트와 묶어 1세트로 셉니다.','종목을 누르면 최고 중량과 볼륨의 변화를 그래프로 볼 수 있습니다.','앱을 켜지 못한 날의 운동은 캘린더에서 날짜를 고른 뒤 운동 추가로 기록합니다.','잘못 남은 날짜와 시간은 기록 수정에서 바꿀 수 있습니다.'],
@@ -1879,7 +1915,7 @@ const DOCS={
     ['한눈에 보기','회원가입이 없습니다.','기록은 이 휴대폰에만 저장합니다.','기록을 외부로 보내지 않습니다.'],
     ['보관 정보','운동 기록과 메모','루틴과 직접 만든 종목','앱 설정'],
     ['연결하는 곳','연결하는 외부 서비스가 없습니다.','백업 파일은 직접 고른 곳에만 저장합니다. 파일에는 운동 기록과 메모가 들어 있습니다.','자동 백업은 기본으로 꺼져 있습니다. 켜면 고른 폴더에 자동으로 저장합니다.'],
-    ['사용하는 권한','알림: 남은 휴식 시간과 종료를 알립니다.','진동: 휴식 종료를 알립니다.','알람 및 리마인더: 화면이 꺼져 있어도 제시간에 알립니다.','허용하지 않아도 기록과 앱 안의 타이머는 쓸 수 있습니다.'],
+    ['사용하는 권한','알림: 남은 휴식 시간과 운동 시간, 종료를 알립니다.','진동: 휴식과 운동 시간의 종료를 알립니다.','알람 및 리마인더: 화면이 꺼져 있어도 제시간에 알립니다.','허용하지 않아도 기록과 앱 안의 타이머는 쓸 수 있습니다.'],
     ['정보 지우기','설정의 정리에서 모든 기록을 삭제합니다.','앱을 삭제하면 휴대폰에 저장한 정보도 삭제됩니다.','따로 저장한 백업 파일은 자동 백업 파일을 포함해 직접 삭제해야 합니다.']],1],
   license:['오픈소스 라이선스',null],
   terms:['이용 안내',[
@@ -1931,10 +1967,10 @@ function vSheet(){
 const noteOn=()=>ENV.notif==='on'&&ENV.chGo&&live()&&!S.timer.noteOff;
 function ntf(){
   let h='';
-  if(noteOn()){const t=S.timer,pz=t.st==='pause';h+=`<div class="ntf" data-swipe="noteOff"><button class="o" ${A('openNote',t.kind)}><span class="top"><em>${ic('timer')}</em>Setive</span><span class="tt"><span class="num">${T()}</span><b>${pz?'멈춤 · ':''}${esc(timerName(t))}</b></span>${blocks()}</button><div class="ac"><button ${A('toggleT')}>${pz?'재개':'일시정지'}</button><button ${A('adj',15)}>+15초</button><button ${A('endT')}>${t.kind==='solo'?'종료':'휴식 종료'}</button></div>${`<button class="cl ib" aria-label="알림 지우기" ${A('noteOff')}>${ic('x')}</button>`}</div>`}
+  if(noteOn()){const t=S.timer,pz=t.st==='pause';h+=`<div class="ntf" data-swipe="noteOff"><button class="o" ${A('openNote',t.kind)}><span class="top"><em>${ic('timer')}</em>Setive</span><span class="tt"><span class="num">${T()}</span><b>${phase(t)}${esc(timerName(t))}</b></span>${blocks()}</button><div class="ac"><button ${A('toggleT')}>${pz?'재개':'일시정지'}</button><button ${A('adj',15)}>+15초</button>${t.kind==='set'?'':`<button ${A('endT')}>${t.kind==='solo'?'종료':'휴식 종료'}</button>`}</div>${`<button class="cl ib" aria-label="알림 지우기" ${A('noteOff')}>${ic('x')}</button>`}</div>`}
   if(S.ended&&ENV.notif==='on'&&ENV.chEnd)h+=endedNtf();return h;
 }
-function endedNtf(){const n=S.ended.kind==='rest'&&nextSet();return`<div class="ntf" data-swipe="endOff"><button class="o" ${A('openNote',S.ended.kind)}><span class="top"><em>${ic('timer')}</em>Setive</span><span class="tt"><b>휴식 끝</b></span><span style="display:block;padding-bottom:.375rem">${n?esc(ex(n.it.exId).name)+' '+slotName(n.it.sets,n.x)+' 차례':S.ended.kind==='rest'?'남은 세트 없음':'휴식 타이머'}</span></button><button class="cl ib" aria-label="알림 지우기" ${A('endOff')}>${ic('x')}</button></div>`}
+function endedNtf(){const n=S.ended.kind==='rest'&&nextSet(),set=S.ended.kind==='set';return`<div class="ntf" data-swipe="endOff"><button class="o" ${A('openNote',S.ended.kind)}><span class="top"><em>${ic('timer')}</em>Setive</span><span class="tt"><b>${set?'운동 시간 끝':'휴식 끝'}</b></span><span style="display:block;padding-bottom:.375rem">${set?esc(S.ended.name)+' · '+dur(S.ended.sec):n?esc(ex(n.it.exId).name)+' '+slotName(n.it.sets,n.x)+' 차례':S.ended.kind==='rest'?'남은 세트 없음':'휴식 타이머'}</span></button><button class="cl ib" aria-label="알림 지우기" ${A('endOff')}>${ic('x')}</button></div>`}
 const APPS=[['app','Setive','timer','#14181d;color:#ffc51f'],['chat','메시지','msg','#2c7a55'],['video','영상','vid','#a23b3b'],['sysset','휴대폰 설정','gear','#56616c']];
 function vOther(){
   const w=UI.where;
@@ -1942,7 +1978,7 @@ function vOther(){
   if(w==='home')return`<div class="img"></div><div class="lk"><p class="num" data-tt="clock">${hm(Date.now())}</p><p>${dt(Date.now())}</p></div><div class="grid">${APPS.map(([k,l,i,c])=>`<button ${A('goto',k)}><span class="ai" style="background:${c}">${ic(i)}</span>${l}</button>`).join('')}</div>`;
   if(w==='recents')return`<div class="img" style="background:var(--line)"></div><div class="rcs">${[UI.prev,...APPS.map(a=>a[0])].filter((k,i,a)=>k!=='home'&&k!=='recents'&&a.indexOf(k)===i).map(k=>{const a=APPS.find(x=>x[0]===k);return`<button ${A('goto',k)}><span class="ai" style="background:${a[3]}">${ic(a[2])}</span><b>${a[1]}</b>${k==='app'&&S.active?`<span class="muted">${esc(S.active.name)} 진행 중</span>`:''}</button>`}).join('')}</div>`;
   if(w==='chat')return`<header class="bar top"><h1 style="font-size:1.125rem">민준</h1></header><div class="scroll" data-sk="chat"><ul class="msgs">${UI.chat.map(([m,me])=>`<li class="${me?'me':''}">${esc(m)}</li>`).join('')}</ul></div><form class="comp" data-form="chat"><label class="sr" for="ci">메시지 입력</label><input class="in" id="ci" autocomplete="off" placeholder="메시지 입력">${btn('보내기','send',undefined,'p')}</form>`;
-  if(w==='sysset')return`<header class="bar">${ib('back','뒤로','sysBack')}<h1>Setive 알림</h1></header><div class="scroll"><ul class="rows"><li class="opt"><span class="x"><b>알림 허용</b><small>남은 휴식 시간과 종료 알림</small></span>${sw(ENV.notif==='on','알림 허용','env','notif')}</li>${ENV.notif==='on'?`<li class="opt"><span class="x"><b>진행 중인 휴식</b><small>남은 시간과 조작 버튼</small></span>${sw(ENV.chGo,'진행 중인 휴식 알림','env','chGo')}</li><li class="opt"><span class="x"><b>휴식 종료</b><small>휴식이 끝나면 알림</small></span>${sw(ENV.chEnd,'휴식 종료 알림','env','chEnd')}</li>`:''}<li class="opt"><span class="x"><b>상단에 실시간 표시</b><small>화면 맨 위에 남은 시간 표시</small></span>${sw(ENV.chip,'상단에 실시간 표시','env','chip')}</li><li class="opt"><span class="x"><b>알람 및 리마인더</b><small>화면이 꺼져 있어도 제시간에 알림</small></span>${sw(ENV.alarm,'알람 및 리마인더','env','alarm')}</li></ul></div>`;
+  if(w==='sysset')return`<header class="bar">${ib('back','뒤로','sysBack')}<h1>Setive 알림</h1></header><div class="scroll"><ul class="rows"><li class="opt"><span class="x"><b>알림 허용</b><small>남은 휴식 시간과 종료 알림</small></span>${sw(ENV.notif==='on','알림 허용','env','notif')}</li>${ENV.notif==='on'?`<li class="opt"><span class="x"><b>진행 중인 휴식·운동 시간</b><small>남은 시간과 조작 버튼</small></span>${sw(ENV.chGo,'진행 중인 휴식·운동 시간 알림','env','chGo')}</li><li class="opt"><span class="x"><b>휴식·운동 시간 종료</b><small>휴식이나 운동 시간이 끝나면 알림</small></span>${sw(ENV.chEnd,'휴식·운동 시간 종료 알림','env','chEnd')}</li>`:''}<li class="opt"><span class="x"><b>상단에 실시간 표시</b><small>화면 맨 위에 남은 시간 표시</small></span>${sw(ENV.chip,'상단에 실시간 표시','env','chip')}</li><li class="opt"><span class="x"><b>알람 및 리마인더</b><small>화면이 꺼져 있어도 제시간에 알림</small></span>${sw(ENV.alarm,'알람 및 리마인더','env','alarm')}</li></ul></div>`;
   const v=UI.vid,scene=`<div class="vid ${v.play?'':'stop'}"><div class="h1"></div><div class="vc">${ib(v.play?'pause':'play',v.play?'영상 멈춤':'영상 재생','vplay')}<span>겨울 능선 산책</span>${ib('full',v.full?'전체 화면 끝내기':'전체 화면','vfull')}</div></div>`;
   return v.full?scene:`${scene}<div class="scroll"><h1 style="font-size:1.25rem;line-height:1.3;padding:1rem 0 .25rem">겨울 능선 산책 40분</h1><p class="muted">걷기 좋은 길</p></div>`;
 }
@@ -1951,8 +1987,8 @@ function vPip(){
   const[x,y]=pipXY();const pos=`transform:translate(${x}px,${y}px)`;
   if(UI.pip==='video')return`<div class="pip" id="pw" style="${pos}"><div class="vid"><div class="h1"></div></div>${UI.pipMenu?`<div class="pm"><div>${`<button aria-label="영상 크게 보기" ${A('goto','video')}>${ic('full')}</button><button aria-label="영상 창 닫기" ${A('vpipX')}>${ic('x')}</button>`}</div><div></div></div>`:`<button class="pb" aria-label="영상 창 메뉴 열기" ${A('pipMenu')}></button>`}</div>`;
   const t=S.timer,pz=t.st==='pause',b=(i,l,a,p)=>`<button aria-label="${l}" ${A(a,p)}>${i}</button>`;
-  const acts=pz?b('−15','15초 줄이기','adj',-15)+b(ic('play','f'),'재개','toggleT')+b('+15','15초 늘리기','adj',15):b(ic('pause'),'일시정지','toggleT')+b('+15','15초 늘리기','adj',15)+b(ic('skip'),t.kind==='solo'?'종료':'건너뛰기','endT');
-  return`<div class="pip ${pz?'pz':''} ${ENV.pipbar&&!UI.pipMenu?'hasbar':''}" id="pw" style="${pos}">${UI.pipMenu?`<div class="pb"></div><div class="pm"><div>${b(ic('full'),'앱으로 돌아가기','openNote',t.kind)}<span class="num">${T()}</span>${b(ic('x'),'작은 창 닫기','pipX')}</div><div>${acts}</div></div>`:`<button class="pb ${timerName(t).length+(pz?5:0)>26?'lg':''}" aria-label="작은 창 메뉴 열기. 방향키로 창 이동" ${A('pipMenu')}><small>${pz?'멈춤 · ':''}${esc(timerName(t))}</small><span class="num">${T()}</span>${blocks()}</button>${ENV.pipbar?`<div class="pa">${acts}</div>`:''}`}</div>`;
+  const acts=pz?b('−15','15초 줄이기','adj',-15)+b(ic('play','f'),'재개','toggleT')+b('+15','15초 늘리기','adj',15):b(ic('pause'),'일시정지','toggleT')+b('+15','15초 늘리기','adj',15)+(t.kind==='set'?'':b(ic('skip'),t.kind==='solo'?'종료':'건너뛰기','endT'));
+  return`<div class="pip ${pz?'pz':t.kind==='set'?'set_':''} ${ENV.pipbar&&!UI.pipMenu?'hasbar':''}" id="pw" style="${pos}">${UI.pipMenu?`<div class="pb"></div><div class="pm"><div>${b(ic('full'),'앱으로 돌아가기','openNote',t.kind)}<span class="num">${T()}</span>${b(ic('x'),'작은 창 닫기','pipX')}</div><div>${acts}</div></div>`:`<button class="pb ${(phase(t)+timerName(t)).length>26?'lg':''}" aria-label="작은 창 메뉴 열기. 방향키로 창 이동" ${A('pipMenu')}><small>${phase(t)}${esc(timerName(t))}</small><span class="num">${T()}</span>${blocks()}</button>${ENV.pipbar?`<div class="pa">${acts}</div>`:''}`}</div>`;
 }
 function pipXY(){const m=document.getElementById('main'),W=m.clientWidth,H=m.clientHeight;let[x,y]=UI.pipPos||[W,H-190];return[Math.max(8,Math.min(W-208,x)),Math.max(44,Math.min(H-126,y))]}
 
@@ -1987,7 +2023,7 @@ function render(){
 }
 function tick(force){
   const t=S.timer;if(t&&t.st==='run'&&t.endAt+(!ENV.alarm&&away()?4000:0)<=Date.now())return expire();
-  const l=mmss(left()),c=hm(Date.now());
+  const l=mmss(shown()),c=hm(Date.now()),pr=prepping();if(pr!==UI.pr){UI.pr=pr;if(!force)return render()}
   document.querySelectorAll('[data-tt]').forEach(e=>{const k=e.dataset.tt,v=k==='left'?(t&&t.st==='over'?'00:00':l):k==='clock'?c:S.active?el(Date.now()-S.active.startAt):'';if(e.textContent!==v)e.textContent=v});
   const bs=document.querySelectorAll('[data-blocks]');if(!bs.length||!t)return;
   const u=t.span>900?60:t.span>360?30:15,n=Math.ceil(t.span/u),sec=t.st==='run'?Math.max(0,(t.endAt-Date.now())/1000):t.st==='over'?0:t.left;
@@ -2067,6 +2103,7 @@ const mv=(arr,id,d)=>{const i=arr.findIndex(x=>x.id===id),j=i+d;if(j<0||j>=arr.l
 const actItem=id=>S.active.items.find(i=>i.id===id);
 const newPick=(mode,cb)=>push({n:'picker',mode,sel:[],cb});
 function soloStart(sec){askNotif(()=>{const go=()=>{startTimer('solo',sec);if(!top_()||top_().n!=='timer')UI.stack.push({n:'timer'});commit()};
+  if(timing())return confirm_('새 타이머를 시작하시겠습니까?','지금 재고 있는 세트는 기록되지 않습니다.',[['새 타이머 시작','p',go],['계속 재기','s']]);
   if(live()&&S.timer.kind==='rest')return confirm_('새 타이머를 시작하시겠습니까?','진행 중인 세트 휴식을 끝냅니다.',[['새 타이머 시작','p',go],['지금 휴식 유지','s']]);go()})}
 const secOf=(m,s)=>{const a=m===''?0:N(m),b=s===''?0:N(s),v=a*60+b;return a%1||b%1||!(v>=1)||v>3600?null:v};
 function editSheet(it){menuRest(ex(it.exId).name+' 휴식',it.rest,'기본값 쓰기 ('+dur(exRest(it.exId)??S.settings.rest)+')',v=>{it.rest=v})}
@@ -2095,10 +2132,12 @@ const ACT={
   record(id){push({n:'record',id})},browse(){newPick('browse')},browsePart(k){newPick('browse');UI.part=k;render()},exercise(id){push({n:'exercise',id})},myEx(){push({n:'myex'})},
   /* 타이머 */
   toggleT(){toggleT();commit()},adj(p){adjust(+p);if(live())commit()},
-  endT(){const t=S.timer,over=t&&t.st==='over';killTimer();S.ended=null;UI.hud=null;if(!over)say('휴식 종료');if(top_()&&top_().n==='timer'&&t&&t.kind==='rest')UI.stack.pop();commit()},
+  endT(){const t=S.timer,over=t&&t.st==='over';killTimer();S.ended=null;UI.hud=null;if(!over)say('휴식 종료');if(top_()&&top_().n==='timer'&&t&&t.kind!=='solo')UI.stack.pop();commit()},
   reset(){const t=S.timer;Object.assign(t,{st:'ready',left:t.init,span:t.init});S.ended=null;if(UI.pip==='timer')UI.pip=null;if(t.kind==='rest'){t.kind='solo';t.itemId=t.setId=null}commit()},
   restart(){const t=S.timer;startTimer(t.kind,t.init,t.itemId,t.setId);commit()},
-  manual(){askNotif(()=>{const it=actItem(UI.openItem)||(nextSet()||{}).it;startTimer('rest',it?restFor(it):S.settings.rest,it&&it.id);commit()})},
+  timeSet(p){timeSet(...p.split(','))},
+  stopSet(){if(Date.now()-lastTap.t<600)return;if(top_()&&top_().n==='timer')UI.stack.pop();stopSet()},
+  manual(){if(timing()){snack('재고 있는 세트를 먼저 끝내야 합니다');return render()}askNotif(()=>{const it=actItem(UI.openItem)||(nextSet()||{}).it;startTimer('rest',it?restFor(it):S.settings.rest,it&&it.id);commit()})},
   pipNow(){S.timer.pipOff=false;S.settings.pipHint=true;UI.where==='app'&&goto_('home');showPip();commit()},
   pipOn(){S.settings.pip=true;S.settings.pipHint=true;snack('다른 앱을 열면 작은 창이 열립니다');commit()},pipNo(){S.settings.pipHint=true;commit()},
   pipMenu(){UI.pipMenu=true;render();clearTimeout(ACT._m);ACT._m=setTimeout(()=>{UI.pipMenu=false;render()},4500)},
@@ -2242,10 +2281,10 @@ document.getElementById('file').addEventListener('change',e=>{const f=e.target.f
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
 
 /* ===== N. 시연 도구: 서비스 화면 밖에서 기기 상황만 바꿈 ===== */
-function reboot(){UI=uiInit();UI.loading=true;S=load();cache.view=null;if(S.timer&&S.timer.st==='run'&&S.timer.endAt<=Date.now()){S.timer.st='over'}render();setTimeout(()=>{UI.loading=false;render()},900)}
+function reboot(){UI=uiInit();UI.loading=true;S=load();cache.view=null;catchUp();render();setTimeout(()=>{UI.loading=false;render()},900)}
 const TL={
   go:k=>{UI.sheet=null;goto_(k)},lock(){UI.sheet=null;UI.shade=false;UI.hud=null;UI.locked=!UI.locked;render()},reboot,
-  restart(){UI=uiInit();S=load();UI.where='home';UI.locked=true;const t=S.timer;if(t){t.noteOff=true;t.pipOff=true;if(t.st==='run'&&t.endAt<=Date.now())t.st='over'}cache.view=null;commit()},
+  restart(){UI=uiInit();S=load();UI.where='home';UI.locked=true;const t=S.timer;if(t){t.noteOff=true;t.pipOff=true;catchUp()}cache.view=null;commit()},
   five(){if(!live())return;const t=S.timer;if(t.st==='run')t.endAt=Date.now()+5000;t.left=5;t.span=Math.max(t.span,5);commit()},
   data(k){killTimer();S=seed(k);UI=uiInit();ENV.recFail=ENV.saveFail=false;Object.keys(scr).forEach(x=>delete scr[x]);TL.cur=k;commit()},
   env(p){const[k,v]=p.split('=');ENV[k]=v==='true'?true:v==='false'?false:isNaN(v)?v:+v;if(k==='notif')UI.off.n=0;if(k==='alarm')UI.off.a=0;if(k==='pip'&&!ENV.pip&&UI.pip==='timer')UI.pip=null;
@@ -2276,7 +2315,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b)
 document.getElementById('tgl').addEventListener('click',e=>{const on=document.getElementById('tools').classList.toggle('on');e.currentTarget.setAttribute('aria-expanded',on)});
 
 if(matchMedia('(prefers-color-scheme:dark)').matches)ENV.theme='dark';
-S=load();UI=uiInit();if(S.timer&&S.timer.st==='run'&&S.timer.endAt<=Date.now())S.timer.st='over';
+S=load();UI=uiInit();catchUp();
 render();setInterval(tick,200);addEventListener('resize',()=>{cache.pip=null;render()});
 </script>
 </body>

@@ -24,6 +24,8 @@ data class SetiveColors(
     val control: Color,
     val cta: Color,
     val onCta: Color,
+    /** 파란 면 위에서 비어 있는 막대 */
+    val ctaOff: Color,
     val soft: Color,
     /** 지금 할 세트 */
     val now: Color,
@@ -75,6 +77,7 @@ val LightColors = SetiveColors(
     control = Color(0xFF7D8894),
     cta = Color(0xFF2350E8),
     onCta = Color(0xFFFFFFFF),
+    ctaOff = Color(0x47FFFFFF),
     soft = Color(0xFFDFE7FC),
     now = Color(0xFFE3EAFD),
     selected = Color(0xFFDBE5FB),
@@ -122,6 +125,7 @@ val DarkColors = SetiveColors(
     control = Color(0xFF7F8B97),
     cta = Color(0xFF8BA4FF),
     onCta = Color(0xFF0B1230),
+    ctaOff = Color(0x380B1230),
     soft = Color(0xFF22335A),
     now = Color(0xFF202C4B),
     selected = Color(0xFF22335A),

@@ -4,10 +4,15 @@ import com.setive.core.domain.Messages
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.RecordType
 import com.setive.core.domain.timer.RestLabel
+import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerController
 import com.setive.core.domain.timer.TimerStatus
+import com.setive.core.domain.timer.durationText
 import kotlin.math.floor
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 enum class CheckResult {
     Ignored,
@@ -21,7 +26,8 @@ enum class CheckResult {
 }
 
 /**
- * 진행 중인 운동의 모든 조작. 기록과 세트 휴식을 함께 바꾼다.
+ * 진행 중인 운동의 모든 조작. 기록과 세트 휴식, 운동 시간 재기를 함께 바꾼다.
+ * 앱 화면이 없어도 재던 세트를 완료해야 하므로 앱에 하나만 둔다.
  * 메인 스레드에서만 호출한다. [clock]은 시계 시각(ms)
  */
 class WorkoutSession(
@@ -40,6 +46,9 @@ class WorkoutSession(
     private val exercises get() = store.ready?.exercises ?: Exercises(emptyList())
     private val unit get() = store.settings.unit
     private val history get() = store.ready?.records?.workouts.orEmpty()
+
+    /** 운동 시간을 재고 있는 세트 */
+    private val timedSet get() = timer.timer.value?.takeIf { it.timed }?.rest?.setId
 
     // 시작과 종료
 
@@ -125,6 +134,7 @@ class WorkoutSession(
         val now = clock()
         // 빠른 두 번 누름은 한 번으로. 완료 뒤 화면이 바뀌어 다른 세트가 손가락 아래로 와도 무시
         lastCheck?.let { (id, at) -> if (now - at in 0 until if (id == setId) SAME_SET_MS else OTHER_SET_MS) return CheckResult.Ignored }
+        if (setId == timedSet) return stopTimed()
         val turn = item.sets.indexOfFirst { !it.done }
         if (!set.done && turn != index) {
             messages.show("${item.sets.slots()[turn].name}부터 완료할 수 있습니다")
@@ -142,37 +152,140 @@ class WorkoutSession(
             return CheckResult.Invalid
         }
         lastCheck = setId to now
+        return complete(itemId, set, now)
+    }
+
+    /** 값을 확인한 세트를 [at]에 완료하고 휴식으로 이어 감. 재다가 직접 끝냈으면 [undo]로 되돌릴 수 있음 */
+    private fun complete(itemId: String, set: WorkoutSet, at: Long, undo: (() -> Unit)? = null): CheckResult {
+        val setId = set.id
         errors.value -= setId
-        val done = set.normalized().copy(done = true, doneAt = now)
+        val done = set.normalized().copy(done = true, doneAt = at)
         edit(itemId) { sets -> sets.map { if (it.id == setId) done else it } }
         val changed = active ?: return CheckResult.Ignored
-        if (changed.item(itemId)!!.sets.all { it.done }) changed.next(openItem.value)?.let { openItem.value = it.item.id }
-        announceBest(exercise, changed, done)
+        val item = changed.item(itemId) ?: return CheckResult.Ignored
+        if (item.sets.all { it.done }) changed.next(openItem.value)?.let { openItem.value = it.item.id }
+        val announced = announceBest(exercises[item.exerciseId], changed, done, undo)
+        if (undo != null && !announced) messages.show("${setName(item, setId)} 완료 · ${durationText(done.secondsCount!!.toInt())}", undo = undo)
 
         val current = timer.timer.value
-        val next = changed.item(itemId)!!.sets.getOrNull(index + 1)
+        // 다른 세트를 재고 있으면 휴식을 시작하지 않고 계속 잼
+        if (current?.timed == true && current.rest?.setId != setId) return CheckResult.Done
+        val next = item.sets.getOrNull(item.sets.indexOfFirst { it.id == setId } + 1)
         if (next?.kind == SetKind.Drop && !next.done) {
             // 쉬지 않고 이어 감. 남아 있던 세트 휴식은 끝내고 따로 켠 타이머는 유지
             if (current != null && (current.rest != null || current.status == TimerStatus.Over)) timer.end()
             return CheckResult.Done
         }
         if (!store.settings.autoRest) {
-            if (current?.status == TimerStatus.Over) timer.end() else relabelRest()
+            if (current?.status == TimerStatus.Over || current?.timed == true) timer.end() else relabelRest()
             return CheckResult.Done
         }
         if (current != null && current.isLive && current.rest == null) return CheckResult.AskRest
-        startRest(itemId, setId)
+        // 늦게 알게 된 완료면 그 사이에 쉰 시간을 뺌
+        val ago = (clock() - at).coerceAtLeast(0)
+        val sec = restSec(item)
+        if (ago >= sec * 1000L) timer.end() else timer.start(sec, label(itemId, setId), ago)
         return CheckResult.Done
     }
 
-    private fun announceBest(exercise: Exercise, workout: Workout, set: WorkoutSet) {
-        if (!store.settings.announceBest || !set.isMain) return
+    private fun announceBest(exercise: Exercise, workout: Workout, set: WorkoutSet, undo: (() -> Unit)?): Boolean {
+        if (!store.settings.announceBest || !set.isMain) return false
         val hits = bestMoments(exercise, workout, history).filter { it.set.id == set.id }
-        if (hits.isNotEmpty()) messages.show("신기록 · " + hits.joinToString { "${it.label} ${it.value(unit).plain()}" }, isBest = true)
+        if (hits.isEmpty()) return false
+        messages.show("신기록 · " + hits.joinToString { "${it.label} ${it.value(unit).plain()}" }, isBest = true, undo = undo)
+        return true
+    }
+
+    // 운동 시간 재기
+
+    /** 지금 잴 수 있는 세트인지. 값이 잘못됐으면 그 칸에 오류를 표시 */
+    fun canTime(itemId: String, setId: String): Boolean {
+        val item = active?.item(itemId) ?: return false
+        val set = item.sets.firstOrNull { !it.done }?.takeIf { it.id == setId } ?: return false
+        val type = exercises[item.exerciseId].type
+        if (!type.hasTime) return false
+        val error = set.error(type) ?: SetError(SetField.Seconds, "60분까지 잴 수 있습니다").takeIf { set.secondsCount!! > RestTimer.MAX_START_SEC }
+        error?.let { errors.value += setId to it }
+        return error == null
+    }
+
+    /** 입력한 시간을 잼. 진행 중이던 타이머는 끝남 */
+    fun startTimed(itemId: String, setId: String) {
+        if (!canTime(itemId, setId)) return
+        val item = active?.item(itemId) ?: return
+        errors.value -= setId
+        lastCheck = "" to clock()
+        timer.startTimed(item.sets.first { it.id == setId }.secondsCount!!.toInt(), timedLabel(itemId, setId))
+    }
+
+    /** 그만하기 버튼. 시작을 두 번 눌러 바로 끝나는 일을 막음 */
+    fun stopByButton() {
+        val now = clock()
+        if (lastCheck?.let { now - it.second in 0 until SAME_SET_MS } == true) return
+        stopTimed()
+    }
+
+    /** 15초씩 조절. 재는 중에 남은 시간보다 많이 줄이면 그만하기와 같음 */
+    fun adjustTimer(deltaSec: Int) {
+        val current = timer.timer.value ?: return
+        if (current.timed && current.adjust(deltaSec, timer.now()) == null) stopTimed() else timer.adjust(deltaSec)
+    }
+
+    /** 잰 시간으로 세트를 완료. 준비 중이거나 1초를 채우지 못했으면 기록하지 않음 */
+    private fun stopTimed(): CheckResult {
+        val current = timer.timer.value?.takeIf { it.timed } ?: return CheckResult.Ignored
+        val sec = current.measuredSec(timer.now())
+        val (itemId, set) = find(current) ?: (null to null)
+        if (sec < 1 || itemId == null || set == null || set.done) {
+            timer.end()
+            return CheckResult.Ignored
+        }
+        lastCheck = set.id to clock()
+        return complete(itemId, set.copy(seconds = sec.toString()), clock()) {
+            if (active?.item(itemId)?.sets?.any { it.id == set.id } == true) {
+                editSet(itemId, set.id) { set }
+                if (timer.timer.value?.rest?.setId == set.id) timer.end()
+                openItem.value = itemId
+            }
+        }
+    }
+
+    /** 잴 시간이 다 된 세트를 끝난 시각으로 완료. 이미 완료했거나 지운 세트면 타이머만 끝냄 */
+    private fun finishTimed() {
+        val current = timer.timer.value?.takeIf { it.awaitsFinish } ?: return
+        val state = store.ready ?: return
+        val workout = state.records.active
+        // 기록 파일을 되찾으면 그때 완료
+        if (workout == null && state.problem == LoadProblem.Unavailable) return
+        val (itemId, set) = find(current) ?: (null to null)
+        if (workout == null || itemId == null || set == null || set.done) return timer.end()
+        val now = clock()
+        lastCheck = "" to now
+        val at = now - (timer.now() - current.endAt).coerceAtLeast(0)
+        complete(itemId, set.copy(seconds = current.spanSec.toString()), maxOf(at, minOf(workout.startAt, now)))
+    }
+
+    private fun find(timed: RestTimer): Pair<String, WorkoutSet>? {
+        val item = active?.item(timed.rest?.itemId) ?: return null
+        return item.sets.firstOrNull { it.id == timed.rest?.setId }?.let { item.id to it }
+    }
+
+    /** 앱이 켜져 있는 동안 계속 돌며, 잴 시간이 다 되거나 기록을 읽으면 세트를 완료 */
+    suspend fun watchTimed(): Unit = coroutineScope {
+        launch { timer.timer.collect { finishTimed() } }
+        launch { store.state.collect { finishTimed() } }
+    }
+
+    /** 다 잰 세트를 완료하고 파일에 쓸 때까지 기다림 */
+    suspend fun settleTimed() {
+        timer.timer.first { it?.awaitsFinish != true }
+        store.commit { it }
     }
 
     /** 입력칸에 글자를 쓸 때마다 호출 */
     fun type(itemId: String, setId: String, field: SetField, text: String) {
+        // 재는 동안에는 목표 시간을 고칠 수 없음
+        if (setId == timedSet) return
         errors.value -= setId
         editSet(itemId, setId) { it.typed(field, text, unit) }
     }
@@ -268,9 +381,17 @@ class WorkoutSession(
     }
 
     private fun relabelRest() {
-        val rest = timer.timer.value?.rest ?: return
-        timer.relabel(label(rest.itemId, rest.setId))
+        val current = timer.timer.value ?: return
+        val rest = current.rest ?: return
+        timer.relabel(if (current.timed) timedLabel(rest.itemId, rest.setId) else label(rest.itemId, rest.setId))
     }
+
+    private fun timedLabel(itemId: String?, setId: String?) =
+        RestLabel(itemId, setId, active?.item(itemId)?.let { setName(it, setId) } ?: "운동 시간", "")
+
+    /** 플랭크 1세트 */
+    private fun setName(item: WorkoutItem, setId: String?) =
+        listOfNotNull(exercises[item.exerciseId].name, item.sets.indexOfFirst { it.id == setId }.takeIf { it >= 0 }?.let { item.sets.slots()[it].name }).joinToString(" ")
 
     private fun label(itemId: String?, setId: String?): RestLabel {
         val workout = active ?: return RestLabel(itemId, setId, "휴식", NOTHING_LEFT)
@@ -302,11 +423,13 @@ class WorkoutSession(
         val open = openItem.value
         val resting = timer.timer.value
         act()
+        // 이 삭제로 끝난 타이머만 되살림
+        val ended = resting?.takeIf { timer.timer.value == null }
         messages.show(text) {
             if (active?.id != before.id) return@show
             store.change { it.copy(active = before) }
             openItem.value = open
-            resting?.let(timer::restore)
+            ended?.let(timer::restore)
             relabelRest()
         }
     }

@@ -90,8 +90,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             combine(controller.timer, controller.options) { timer, _ -> timer }.collect { timer ->
                 updateWindow()
-                // 휴식이 끝나거나 종료되면 작은 창도 정리
-                if (isInPictureInPictureMode && timer?.isLive != true) finish()
+                // 휴식이 끝나거나 종료되면 작은 창도 정리. 운동 시간이 끝나면 휴식으로 이어지므로 남겨 둠
+                if (isInPictureInPictureMode && timer?.isLive != true && timer?.awaitsFinish != true) finish()
             }
         }
         val phone = PhoneActions(

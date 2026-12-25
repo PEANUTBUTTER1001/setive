@@ -16,7 +16,7 @@ class ColorTest {
     private val names: Map<String, (SetiveColors) -> Color> = mapOf(
         "bg" to { it.background }, "surface" to { it.surface }, "sunken" to { it.sunken }, "tile" to { it.tile },
         "ink" to { it.ink }, "ink2" to { it.ink2 }, "ink3" to { it.ink3 }, "line" to { it.line }, "edge" to { it.edge }, "ctl" to { it.control },
-        "cta" to { it.cta }, "on-cta" to { it.onCta }, "soft" to { it.soft }, "now" to { it.now }, "sel-bg" to { it.selected },
+        "cta" to { it.cta }, "on-cta" to { it.onCta }, "cta-off" to { it.ctaOff }, "soft" to { it.soft }, "now" to { it.now }, "sel-bg" to { it.selected },
         "rest" to { it.rest }, "on-rest" to { it.onRest }, "rest-dim" to { it.restDim }, "rest-off" to { it.restOff }, "rest-soft" to { it.restSoft },
         "danger" to { it.danger }, "on-danger" to { it.onDanger }, "danger-bg" to { it.dangerSoft }, "done" to { it.done }, "done-bg" to { it.doneSoft },
         "tm" to { it.time }, "wt" to { it.weight }, "rp" to { it.reps }, "sun" to { it.sun }, "moon" to { it.moon }, "focus" to { it.focus }, "snk" to { it.snackIcon },

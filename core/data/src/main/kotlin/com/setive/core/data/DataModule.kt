@@ -10,6 +10,7 @@ import com.setive.core.domain.timer.TimerController
 import com.setive.core.domain.timer.TimerStorage
 import com.setive.core.domain.workout.Library
 import com.setive.core.domain.workout.RecordStore
+import com.setive.core.domain.workout.WorkoutSession
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -45,6 +46,10 @@ internal object DataModule {
     @Provides
     @Singleton
     fun messages() = Messages()
+
+    @Provides
+    @Singleton
+    fun session(store: RecordStore, timer: TimerController, messages: Messages, clock: Clock) = WorkoutSession(store, timer, messages, clock::millis)
 
     /** 운동 시각에 쓰는 시계. 타이머는 기기를 켠 뒤 흐른 시간을 따로 씀 */
     @Provides

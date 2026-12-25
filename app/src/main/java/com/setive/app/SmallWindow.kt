@@ -23,7 +23,8 @@ import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerStatus
 import com.setive.core.domain.timer.clockText
 import com.setive.core.domain.timer.timerBlocks
-import com.setive.feature.workout.name
+import com.setive.feature.workout.endedText
+import com.setive.feature.workout.phaseName
 import com.setive.feature.workout.rememberNow
 
 /** 작은 창 안의 내용. 200×118 기준으로 그리고 실제 창 크기에 맞춰 통째로 늘리거나 줄임 */
@@ -33,18 +34,19 @@ fun SmallWindow(timer: RestTimer?, clock: () -> Long) {
     val colors = LocalColors.current
     val now = rememberNow(timer, clock)
     val running = timer.status == TimerStatus.Running
-    val ink = if (running) colors.onRest else Color.White
-    BoxWithConstraints(Modifier.fillMaxSize().background(if (running) colors.rest else Color(0xFF20262C))) {
+    val ink = if (running && !timer.timed) colors.onRest else Color.White
+    val back = if (!running) Color(0xFF20262C) else if (timer.timed) Color(0xFF2350E8) else colors.rest
+    BoxWithConstraints(Modifier.fillMaxSize().background(back)) {
         val scale = constraints.maxWidth / 200f
         CompositionLocalProvider(LocalDensity provides Density(scale, 1f)) {
             Column(Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 10.dp)) {
-                Txt(if (timer.status == TimerStatus.Over) "휴식 끝" else (if (running) "" else "멈춤 · ") + timer.name, textStyle(0.75, 700, 1.2), color = ink, maxLines = 1)
+                Txt(if (timer.status == TimerStatus.Over) timer.endedText else timer.phaseName(now), textStyle(0.75, 700, 1.2), color = ink, maxLines = 1)
                 Spacer(Modifier.weight(1f))
-                Txt(clockText(timer.leftSec(now)), textStyle(3.125, 700, 1.0, number = true, spacing = -0.03), color = ink, maxLines = 1)
+                Txt(clockText(timer.shownSec(now)), textStyle(3.125, 700, 1.0, number = true, spacing = -0.03), color = ink, maxLines = 1)
                 TimerBlocks(
                     timerBlocks(timer.spanSec, timer.leftMs(now)),
                     on = ink,
-                    off = if (running) colors.restOff else Color(0x40FFFFFF),
+                    off = if (!running) Color(0x40FFFFFF) else if (timer.timed) Color(0x47FFFFFF) else colors.restOff,
                     modifier = Modifier.padding(top = 4.dp).fillMaxWidth().height(8.dp),
                     gap = 3.dp,
                     radius = 1.dp,

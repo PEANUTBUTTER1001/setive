@@ -61,15 +61,22 @@ class MemoryTimer(private val clock: () -> Long) : TimerController {
     private var last = 0L
 
     override fun now() = clock()
-    override fun start(sec: Int, rest: RestLabel?) {
-        timer.value = RestTimer.start(++last, sec, now(), rest)
+    override fun start(sec: Int, rest: RestLabel?, agoMs: Long) {
+        timer.value = RestTimer.start(++last, sec, now() - agoMs, rest)
     }
+
+    override fun startTimed(sec: Int, set: RestLabel) {
+        timer.value = RestTimer.start(++last, sec, now(), set, timed = true)
+    }
+
+    /** 시각이 지났으면 끝냄 */
+    fun expire() = timer.update { if (it?.isLive == true && it.leftMs(now()) == 0L) it.over() else it }
 
     override fun pause() = timer.update { it?.pause(now()) }
     override fun resume() = timer.update { it?.resume(now()) }
-    override fun adjust(deltaSec: Int) = timer.update { it?.adjust(deltaSec, now()) ?: it?.over() }
+    override fun adjust(deltaSec: Int) = timer.update { it?.adjust(deltaSec, now()) ?: if (it?.timed == true) it else it?.over() }
     override fun reset() = timer.update { it?.reset() }
-    override fun restart() = timer.value.let { if (it != null) start(it.initialSec, it.rest) }
+    override fun restart() = timer.value.let { if (it?.timed == true) startTimed(it.initialSec, it.rest!!) else if (it != null) start(it.initialSec, it.rest) }
     override fun end() = timer.update { null }
     override fun relabel(rest: RestLabel) = timer.update { if (it?.rest == null) it else it.copy(rest = rest) }
     override fun restore(timer: RestTimer) = this.timer.update { if (it == null || it.id == timer.id) timer else it }

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.keyframes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalFocusManager
@@ -47,6 +49,7 @@ import com.setive.core.designsystem.SetValueInput
 import com.setive.core.designsystem.SetiveIcon
 import com.setive.core.designsystem.Txt
 import com.setive.core.designsystem.bleed
+import com.setive.core.designsystem.border
 import com.setive.core.designsystem.color
 import com.setive.core.designsystem.fields
 import com.setive.core.designsystem.fixed
@@ -101,13 +104,15 @@ internal fun SetTable(
     val slots = item.sets.slots()
     val before = remember(last) { last?.bySlot().orEmpty() }
     var popped by remember { mutableStateOf<String?>(null) }
+    val timer by viewModel.timer.timer.collectAsState()
+    val timed = timer?.takeIf { it.timed }?.rest?.setId
     val focus = LocalFocusManager.current
     Column(Modifier.padding(top = 0.25.rem)) {
         Header(exercise.type, unit, lastDay ?: "지난 기록")
         item.sets.forEachIndexed { i, set ->
             key(set.id) {
                 SetRow(
-                    SetRowState(item.id, set, slots[i], exercise.type, unit, before[slots[i].key], set.id == turn, errors[set.id], popped == set.id),
+                    SetRowState(item.id, set, slots[i], exercise.type, unit, before[slots[i].key], set.id == turn, errors[set.id], popped == set.id, timed == set.id),
                     viewModel,
                     lastRow = i == item.sets.lastIndex,
                     onCheck = {
@@ -153,6 +158,8 @@ private class SetRowState(
     val now: Boolean,
     val error: SetError?,
     val popped: Boolean,
+    /** 운동 시간을 재는 중. 값을 고칠 수 없음 */
+    val timed: Boolean,
 )
 
 @Composable
@@ -198,7 +205,11 @@ private fun SetRow(state: SetRowState, viewModel: WorkoutViewModel, lastRow: Boo
                 ValueField(state, fields[1], viewModel, onCheck, Modifier.weight(1f))
             }
         }
-        if (state.now) Steps(state, viewModel, fields, if (fit == Fit.Wide && fields.size > 1) 4 else 2)
+        if (state.now && state.type.hasTime) {
+            TimedSteps(state, viewModel)
+        } else if (state.now) {
+            Steps(state, viewModel, fields, if (fit == Fit.Wide && fields.size > 1) 4 else 2)
+        }
         if (state.error != null) ErrorText(state.error.message)
     }
 }
@@ -226,6 +237,7 @@ private fun ValueField(state: SetRowState, field: SetField, viewModel: WorkoutVi
         SetValueInput(
             state.set, field, state.type, state.unit, state.slot.name, { viewModel.session.type(state.itemId, state.set.id, field, it) },
             Modifier.weight(1f), state.error, highlighted = state.now, right = fit != Fit.Wide && !state.now,
+            enabled = !state.timed,
             onDone = { if (state.now) onCheck() else focus.clearFocus() },
         )
         if (fit != Fit.Wide) Txt(field.unitLabel(state.unit), textStyle(0.875), Modifier.clearAndSetSemantics { }, maxLines = 1)
@@ -280,6 +292,48 @@ private fun Steps(state: SetRowState, viewModel: WorkoutViewModel, fields: List<
     }
 }
 
+/** 시간을 바꾸는 버튼과 재기 시작하는 버튼 */
+@Composable
+private fun TimedSteps(state: SetRowState, viewModel: WorkoutViewModel) {
+    val steps = @Composable { row: RowScope -> listOf(false, true).forEach { row.StepButton(state, SetField.Seconds, it, viewModel) } }
+    if (LocalFit.current == Fit.Tiny) {
+        Column(verticalArrangement = Arrangement.spacedBy(Between)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Between)) { steps(this) }
+            TimeButton(state, viewModel, Modifier.fillMaxWidth())
+        }
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(Between)) {
+            steps(this)
+            TimeButton(state, viewModel, Modifier.weight(1.75f))
+        }
+    }
+}
+
+@Composable
+private fun TimeButton(state: SetRowState, viewModel: WorkoutViewModel, modifier: Modifier) {
+    val colors = LocalColors.current
+    val focus = LocalFocusManager.current
+    val shape = RoundedCornerShape(Radius.medium.fixed)
+    Row(
+        modifier
+            .press(shape) {
+                focus.clearFocus()
+                if (state.timed) viewModel.session.stopByButton() else viewModel.request(Start.Timed(state.itemId, state.set.id))
+            }
+            .background(colors.surface)
+            .border(1.border, colors.cta, shape)
+            .then(if (state.timed) Modifier else Modifier.semantics { contentDescription = "${state.slot.name} 시간 재기" })
+            .heightIn(min = 3.rem)
+            .padding(1.border)
+            .padding(0.25.rem),
+        horizontalArrangement = Arrangement.spacedBy(0.375.rem, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (!state.timed) Icon(SetiveIcon.Play, colors.cta, size = 1.125.rem, filled = true)
+        Txt(if (state.timed) "그만하기" else "시작", textStyle(1.0, 700, 1.2), color = colors.cta, align = TextAlign.Center)
+    }
+}
+
 @Composable
 private fun RowScope.StepButton(state: SetRowState, field: SetField, up: Boolean, viewModel: WorkoutViewModel) {
     val label = (if (up) "+" else "−") + when (field) {
@@ -290,7 +344,8 @@ private fun RowScope.StepButton(state: SetRowState, field: SetField, up: Boolean
     Box(
         Modifier
             .weight(1f)
-            .press(RoundedCornerShape(Radius.medium.fixed)) { viewModel.session.step(state.itemId, state.set.id, field, up) }
+            .alpha(if (state.timed) 0.4f else 1f)
+            .press(RoundedCornerShape(Radius.medium.fixed), enabled = !state.timed) { viewModel.session.step(state.itemId, state.set.id, field, up) }
             .heightIn(min = 3.rem)
             .padding(0.25.rem),
         contentAlignment = Alignment.Center,

@@ -100,6 +100,7 @@ fun SetValueInput(
     /** 쓰지 않는 동안 글자를 오른쪽에 붙임 */
     right: Boolean = false,
     rightPadding: Dp = 0.rem,
+    enabled: Boolean = true,
     onDone: () -> Unit,
 ) {
     val colors = LocalColors.current
@@ -122,6 +123,7 @@ fun SetValueInput(
         decimal = field == SetField.Weight,
         errorText = error?.message,
         dots = colors.control.takeIf { !highlighted || bad },
+        enabled = enabled,
         onDone = onDone,
     ) { focused, inner ->
         LaunchedEffect(focused) { typing = focused }

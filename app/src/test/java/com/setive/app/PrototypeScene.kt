@@ -39,6 +39,7 @@ import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.Records
 import com.setive.core.domain.workout.StatMetric
 import com.setive.core.domain.workout.WeightUnit
+import com.setive.core.domain.workout.WorkoutSession
 import com.setive.core.domain.workout.change
 import com.setive.core.domain.workout.settings
 import com.setive.feature.exercise.ExerciseFormScreen
@@ -79,7 +80,8 @@ class PrototypeScene(private val name: String) {
     private val library = builtInLibrary()
     val store = MemoryRecords(PrototypeData.records(records), library)
     val timer = MemoryTimer(clock::millis)
-    val viewModel = WorkoutViewModel(store, timer, Messages(), clock, SavedStateHandle())
+    private val messages = Messages()
+    val viewModel = WorkoutViewModel(store, timer, messages, WorkoutSession(store, timer, messages, clock::millis), clock, SavedStateHandle())
     val openItem = state.text("open").ifEmpty { null }
     private val format = BackupJson(library.exercises)
     private val backups = BackupViewModel(RuntimeEnvironment.getApplication(), store, timer, format, viewModel.messages, clock, MemoryAutoBackup(autoBackup()))
@@ -101,7 +103,7 @@ class PrototypeScene(private val name: String) {
     init {
         records.optJSONObject("timer")?.let { t ->
             val rest = if (t.getString("kind") == "solo") null else RestLabel(t.text("itemId").ifEmpty { null }, t.text("setId").ifEmpty { null }, "", "")
-            timer.start(t.getInt("init"), rest)
+            if (t.getString("kind") == "set") timer.startTimed(t.getInt("init"), rest!!) else timer.start(t.getInt("init"), rest)
             val status = mapOf("run" to TimerStatus.Running, "pause" to TimerStatus.Paused, "over" to TimerStatus.Over).getValue(t.getString("st"))
             val left = if (status == TimerStatus.Over) 0 else state.getLong("left")
             timer.timer.update { it!!.copy(status = status, spanSec = t.getInt("span"), endAt = clock.millis() + left, leftMs = left) }

@@ -37,6 +37,18 @@ class SavedTimerStorageTest {
         assertNull(storage.load(6_000, 55_000))
     }
 
+    @Test
+    fun timedSetIsRestored() {
+        val timer = RestTimer.start(9, 40, 1_000, RestLabel("item", "set", "플랭크 1세트", ""), timed = true)
+        storage.save(timer, 1_000, 50_000)
+        assertEquals(timer, storage.load(5_000, 54_000))
+        // 완료하기 전에 앱이 꺼져도 끝난 시각이 남음
+        storage.save(timer.over(), 60_000, 109_000)
+        assertEquals(46_000, storage.load(70_000, 119_000)!!.endAt)
+        storage.save(RestTimer.start(10, 90, 5_000), 5_000, 54_000)
+        assertEquals(false, storage.load(6_000, 55_000)!!.timed)
+    }
+
     /** 세트 휴식이 생기기 전 앱이 저장한 값 */
     @Test
     fun timerSavedByTheEarlierAppIsReadAsASeparateTimer() {
