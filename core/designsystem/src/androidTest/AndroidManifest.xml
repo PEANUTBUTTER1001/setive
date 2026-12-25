@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- 시험용 설치 파일에만 들어가는 견본 화면 -->
+    <application android:label="Setive 견본">
+        <activity
+            android:name="com.setive.core.designsystem.SampleActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
+    </application>
+</manifest>

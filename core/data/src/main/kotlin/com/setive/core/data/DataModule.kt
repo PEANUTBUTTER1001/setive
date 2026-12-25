@@ -1,0 +1,48 @@
+package com.setive.core.data
+
+import android.content.Context
+import com.setive.core.data.db.RecordFile
+import com.setive.core.data.timer.SavedTimerStorage
+import com.setive.core.domain.Messages
+import com.setive.core.domain.RecordFormat
+import com.setive.core.domain.timer.TimerStorage
+import com.setive.core.domain.workout.Library
+import com.setive.core.domain.workout.RecordStore
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import java.time.Clock
+import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+
+/** 앱에 들어 있는 종목과 기본 루틴 */
+fun builtInLibrary(): Library = catalog().let { Library(it, starters(it)) }
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal object DataModule {
+    @Provides
+    @Singleton
+    fun library(): Library = builtInLibrary()
+
+    @Provides
+    @Singleton
+    fun records(@ApplicationContext context: Context, library: Library): RecordStore =
+        SavedRecords(RecordFile(context), library, Dispatchers.IO.limitedParallelism(1))
+
+    @Provides
+    fun format(library: Library): RecordFormat = BackupJson(library.exercises)
+
+    @Provides
+    @Singleton
+    fun messages() = Messages()
+
+    /** 운동 시각에 쓰는 시계. 타이머는 기기를 켠 뒤 흐른 시간을 따로 씀 */
+    @Provides
+    fun clock(): Clock = Clock.systemDefaultZone()
+
+    @Provides
+    fun timerStorage(storage: SavedTimerStorage): TimerStorage = storage
+}
