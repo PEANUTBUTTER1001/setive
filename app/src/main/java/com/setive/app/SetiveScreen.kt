@@ -156,6 +156,7 @@ fun SetiveScreen(
     /** 시스템의 파일 고르기 창을 엶 */
     onSaveBackup: () -> Unit,
     onOpenBackup: () -> Unit,
+    onPickBackupFolder: () -> Unit,
     version: String,
     systemBars: WindowInsets = WindowInsets.safeDrawing,
     navigationBar: WindowInsets = WindowInsets.navigationBars,
@@ -288,7 +289,8 @@ fun SetiveScreen(
             val permissions by workouts.permissions.collectAsStateWithLifecycle()
             SettingsScreen(
                 ready, store, workouts.timer, permissions,
-                SettingsActions(workouts::askNotification, phone.openNotificationSettings, phone.openAlarmSettings, onSaveBackup, onOpenBackup),
+                SettingsActions(workouts::askNotification, phone.openNotificationSettings, phone.openAlarmSettings, onSaveBackup, onOpenBackup, onPickBackupFolder),
+                backups.auto,
                 library.exercises.size, version, toAlerts,
                 onAlertsShown = { toAlerts = false },
                 onDefaultRest = {

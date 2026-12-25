@@ -10,6 +10,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.setive.core.data.BackupJson
 import com.setive.core.data.builtInLibrary
+import com.setive.core.data.prototype.MemoryAutoBackup
 import com.setive.core.data.prototype.MemoryRecords
 import com.setive.core.data.prototype.MemoryTimer
 import com.setive.core.data.prototype.PrototypeData
@@ -22,6 +23,7 @@ import com.setive.core.designsystem.Screen
 import com.setive.core.designsystem.SetKindSheet
 import com.setive.core.designsystem.fixed
 import com.setive.core.designsystem.of
+import com.setive.core.domain.AutoBackupState
 import com.setive.core.domain.Backup
 import com.setive.core.domain.Messages
 import com.setive.core.domain.exercise.BodyPart
@@ -78,7 +80,7 @@ class PrototypeScene(private val name: String) {
     val viewModel = WorkoutViewModel(store, timer, Messages(), clock, SavedStateHandle())
     val openItem = state.text("open").ifEmpty { null }
     private val format = BackupJson(library.exercises)
-    private val backups = BackupViewModel(RuntimeEnvironment.getApplication(), store, timer, format, viewModel.messages, clock)
+    private val backups = BackupViewModel(RuntimeEnvironment.getApplication(), store, timer, format, viewModel.messages, clock, MemoryAutoBackup(autoBackup()))
     private val stack = state.getJSONArray("stack").objects()
     private val tab = listOf("home", "routines", "records", "settings").indexOf(state.optString("tab", "home"))
     private val routes = stack.map {
@@ -129,6 +131,8 @@ class PrototypeScene(private val name: String) {
         )
     } ?: RecordsView()
 
+    private fun autoBackup() = records.optJSONObject("auto")?.let { AutoBackupState(it.getString("dir"), it.getBoolean("failed")) } ?: AutoBackupState()
+
     /** 백업에 든 내용만 있으면 되는 창 */
     private fun backupSheet() = when (name) {
         "sheet-restore" -> ready.records.let {
@@ -153,7 +157,7 @@ class PrototypeScene(private val name: String) {
     fun App() {
         val focus = LocalFocusManager.current
         clearFocus = { focus.clearFocus() }
-        if (draft == null) SetiveScreen(viewModel, backups, store, library, format, PhoneActions(), {}, {}, "1.0.0", WindowInsets(0), WindowInsets(0), tab, routes, recordsView) else Edit(draft)
+        if (draft == null) SetiveScreen(viewModel, backups, store, library, format, PhoneActions(), {}, {}, {}, "1.0.0", WindowInsets(0), WindowInsets(0), tab, routes, recordsView) else Edit(draft)
     }
 
     /** 고치던 내용. 저장하지 않은 값이므로 그 화면만 직접 엶 */

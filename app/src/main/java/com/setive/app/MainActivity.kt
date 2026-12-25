@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
@@ -74,6 +75,7 @@ class MainActivity : ComponentActivity() {
 
     private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(backups::save) }
     private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(backups::open) }
+    private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let { folder -> backups.auto.turnOn(folder.toString()) } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,7 +118,7 @@ class MainActivity : ComponentActivity() {
                     val timer by controller.timer.collectAsStateWithLifecycle()
                     SmallWindow(timer, controller::now)
                 } else {
-                    saved.SaveableStateProvider("app") { SetiveScreen(workouts, backups, store, library, format, phone, ::pickBackupPlace, ::pickBackup, version) }
+                    saved.SaveableStateProvider("app") { SetiveScreen(workouts, backups, store, library, format, phone, ::pickBackupPlace, ::pickBackup, ::pickBackupFolder, version) }
                 }
             }
         }
@@ -186,6 +188,7 @@ class MainActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         controller.setAppVisible(false)
+        backups.auto.save()
     }
 
     /** Android 11 이하에는 자동 진입 기능이 없어 앱을 벗어날 때 직접 엶 */
@@ -250,6 +253,9 @@ class MainActivity : ComponentActivity() {
 
     /** 저장소에 따라 백업 파일의 종류가 다르게 표시되므로 모든 파일에서 고르고, 내용은 읽은 뒤 확인 */
     private fun pickBackup() = pickFile { openBackup.launch(arrayOf("*/*")) }
+
+    /** 다운로드 폴더는 고를 수 없는 휴대폰이 있어 문서 폴더부터 보여 줌 */
+    private fun pickBackupFolder() = pickFile { pickFolder.launch(DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:Documents")) }
 
     private fun pickFile(open: () -> Unit) {
         openingSettings = true

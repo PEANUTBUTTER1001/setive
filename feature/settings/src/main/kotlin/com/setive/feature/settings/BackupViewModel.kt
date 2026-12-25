@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.compose.foundation.layout.size
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.setive.core.domain.AutoBackup
 import com.setive.core.domain.Backup
 import com.setive.core.domain.Messages
 import com.setive.core.domain.RecordFormat
@@ -51,6 +52,7 @@ class BackupViewModel @Inject constructor(
     private val format: RecordFormat,
     private val messages: Messages,
     private val clock: Clock,
+    val auto: AutoBackup,
 ) : ViewModel() {
     private val files = context.contentResolver
     val sheet = MutableStateFlow<BackupSheet?>(null)
@@ -129,6 +131,7 @@ class BackupViewModel @Inject constructor(
     fun wipe() = work {
         sheet.value = null
         if (!store.wipe()) return@work messages.show("기록을 삭제하지 못했습니다")
+        auto.turnOff(wiped = true)
         timer.end()
         timer.updateOptions { TimerOptions(notificationAsked = it.notificationAsked) }
         messages.show("모든 기록을 삭제했습니다")

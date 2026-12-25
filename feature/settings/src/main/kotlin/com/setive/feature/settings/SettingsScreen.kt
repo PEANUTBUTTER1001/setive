@@ -55,6 +55,7 @@ import com.setive.core.designsystem.outdent
 import com.setive.core.designsystem.press
 import com.setive.core.designsystem.rem
 import com.setive.core.designsystem.textStyle
+import com.setive.core.domain.AutoBackup
 import com.setive.core.domain.settings.Settings
 import com.setive.core.domain.settings.TextSize
 import com.setive.core.domain.settings.ThemeChoice
@@ -78,6 +79,8 @@ class SettingsActions(
     /** 저장할 자리나 복원할 파일을 고르는 시스템 창을 엶 */
     val saveBackup: () -> Unit = {},
     val openBackup: () -> Unit = {},
+    /** 자동 백업을 저장할 폴더를 고르는 시스템 창을 엶 */
+    val pickBackupFolder: () -> Unit = {},
 )
 
 /** 설정 탭. 바꾸는 즉시 적용 */
@@ -88,6 +91,7 @@ fun SettingsScreen(
     timer: TimerController,
     permissions: TimerPermissions,
     phone: SettingsActions,
+    backup: AutoBackup,
     /** 앱에 들어 있는 종목 수 */
     libraryCount: Int,
     version: String,
@@ -104,6 +108,7 @@ fun SettingsScreen(
     val records = state.records
     val settings = records.settings
     val options by timer.options.collectAsStateWithLifecycle()
+    val auto by backup.state.collectAsStateWithLifecycle()
     fun change(block: (Settings) -> Settings) = store.changeSettings(block)
     Column(Modifier.fillMaxSize()) {
         MainTopBar("설정")
@@ -127,6 +132,17 @@ fun SettingsScreen(
                 "백업",
                 {
                     Setting("백업 파일", records.lastBackupAt?.let { "마지막 백업 ${dateText(dayOf(it))}" } ?: "기록은 이 휴대폰에만 있습니다.") { SmallButton("저장", phone.saveBackup) }
+                },
+                {
+                    val note = when {
+                        auto.failed -> "자동 백업을 저장하지 못했습니다."
+                        auto.isOn -> "운동을 끝내면 ‘${auto.folder}’ 폴더에 저장합니다."
+                        else -> "운동을 끝내면 고른 폴더에 저장합니다."
+                    }
+                    Setting("자동 백업", note) {
+                        Switch(auto.isOn, { on -> if (on) phone.pickBackupFolder() else backup.turnOff() }, "자동 백업")
+                        if (auto.failed) SetiveButton("폴더 다시 선택", phone.pickBackupFolder, Modifier.grow(fraction = 1f), ButtonKind.Secondary)
+                    }
                 },
                 { Setting("백업에서 복원", "지금 기록을 백업 내용으로 바꿉니다.") { SmallButton("복원", phone.openBackup) } },
             )
