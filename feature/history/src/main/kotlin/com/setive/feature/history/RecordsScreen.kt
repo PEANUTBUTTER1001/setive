@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.contentDescription
@@ -32,6 +32,8 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import com.setive.core.designsystem.AddButton
 import com.setive.core.designsystem.EmptyState
 import com.setive.core.designsystem.Fit
 import com.setive.core.designsystem.Gutter
@@ -112,6 +114,8 @@ fun RecordsScreen(
     onRecord: (String) -> Unit,
     onExercise: (String) -> Unit,
     onHome: () -> Unit,
+    /** 고른 날에 한 운동을 추가 */
+    onAdd: (LocalDate) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         MainTopBar("기록") {
@@ -119,14 +123,22 @@ fun RecordsScreen(
         }
         key(view.stats) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Gutter, end = Gutter, bottom = 1.5.rem)) {
-                if (view.stats) Stats(state, view, onView, today, clock, onRecord, onExercise) else Calendar(state, view, onView, today, onRecord, onHome)
+                if (view.stats) Stats(state, view, onView, today, clock, onRecord, onExercise) else Calendar(state, view, onView, today, onRecord, onHome, onAdd)
             }
         }
     }
 }
 
 @Composable
-private fun ColumnScope.Calendar(state: RecordState.Ready, view: RecordsView, onView: (RecordsView) -> Unit, today: LocalDate, onRecord: (String) -> Unit, onHome: () -> Unit) {
+private fun ColumnScope.Calendar(
+    state: RecordState.Ready,
+    view: RecordsView,
+    onView: (RecordsView) -> Unit,
+    today: LocalDate,
+    onRecord: (String) -> Unit,
+    onHome: () -> Unit,
+    onAdd: (LocalDate) -> Unit,
+) {
     val colors = LocalColors.current
     val workouts = state.records.workouts
     val unit = state.records.settings.unit
@@ -134,13 +146,8 @@ private fun ColumnScope.Calendar(state: RecordState.Ready, view: RecordsView, on
     val byDay = remember(workouts) { workouts.groupBy { dayOf(it.startAt) } }
     val totals = remember(workouts, state.exercises, unit, month) { totalsOf(workouts.inSpan(Span(month.atDay(1), month.plusMonths(1).atDay(1))), state.exercises, unit) }
     val day = view.day ?: totals.workouts.firstOrNull()?.let { dayOf(it.startAt) } ?: if (month == YearMonth.from(today)) today else month.atDay(1)
-    fun move(by: Long) = onView(view.copy(month = month.plusMonths(by), day = null))
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(SetiveIcon.Back, "이전 달", { move(-1) })
-        Txt("${month.year}년 ${month.monthValue}월", textStyle(1.125, 700), Modifier.weight(1f).semantics { heading() }, align = TextAlign.Center)
-        IconButton(SetiveIcon.Right, "다음 달", { move(1) }, enabled = month < YearMonth.from(today))
-    }
+    MonthBar(month, today) { onView(view.copy(month = it, day = null)) }
     if (totals.workouts.isNotEmpty()) {
         WrapRow(Modifier.fillMaxWidth().padding(bottom = 0.375.rem), gap = 1.rem, lineGap = 0.rem, center = true) {
             Txt("${totals.workouts.size}회", textStyle(0.9375, 700), color = colors.done)
@@ -148,26 +155,45 @@ private fun ColumnScope.Calendar(state: RecordState.Ready, view: RecordsView, on
             if (totals.hasVolume) Txt(grouped(totals.volume) + unit.label, textStyle(0.9375, 700), color = colors.weight)
         }
     }
-    WeekGrid(Modifier.bleed(Gutter - 6.fixed)) {
-        WEEKDAYS.forEach { Txt("$it", textStyle(0.8125), Modifier.padding(vertical = 0.25.rem), color = colors.ink2, align = TextAlign.Center) }
-        repeat(month.atDay(1).dayOfWeek.value % 7) { Spacer(Modifier) }
-        for (n in 1..month.lengthOfMonth()) {
-            val date = month.atDay(n)
-            Day(date, byDay[date].orEmpty().size, selected = date == day, today = date == today) { onView(view.copy(month = month, day = date)) }
-        }
+    MonthGrid(month) { date ->
+        Day(date, byDay[date].orEmpty().size, selected = date == day, today = date == today) { onView(view.copy(month = month, day = date)) }
     }
     SectionTitle(dateText(day))
     val records = byDay[day].orEmpty()
     when {
         records.isNotEmpty() -> Rows(records) { workout -> RecordRow(workout, state.exercises, unit) { onRecord(workout.id) } }
         workouts.isNotEmpty() -> Txt("이날은 기록이 없습니다.", textStyle(), color = colors.ink2)
-        else -> EmptyState("아직 기록이 없습니다", "운동을 끝내면 날짜에 표시됩니다.", "운동 시작하러 가기", onHome, Modifier.offset(y = (-1.5).rem))
+        else -> EmptyState("아직 기록이 없습니다", "운동을 끝내면 날짜에 표시됩니다.", "운동 시작하러 가기", onHome, Modifier.pullUp(1.5.rem))
     }
+    if (day <= today) AddButton("운동 추가", { onAdd(day) })
 }
 
-/** 날짜 한 칸. 운동한 횟수를 점으로 세 개까지 표시 */
+/** 위의 내용 쪽으로 당겨 올림. 아래에 오는 내용도 함께 올라감 */
+private fun Modifier.pullUp(by: Dp) = layout { measurable, constraints ->
+    val item = measurable.measure(constraints)
+    layout(item.width, item.height - by.roundToPx()) { item.placeRelative(0, -by.roundToPx()) }
+}
+
+/** 보는 달과 앞뒤 달로 가는 버튼. 다음 달은 이번 달까지만 */
 @Composable
-private fun Day(date: LocalDate, count: Int, selected: Boolean, today: Boolean, onClick: () -> Unit) {
+internal fun MonthBar(month: YearMonth, today: LocalDate, onMonth: (YearMonth) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    IconButton(SetiveIcon.Back, "이전 달", { onMonth(month.minusMonths(1)) })
+    Txt("${month.year}년 ${month.monthValue}월", textStyle(1.125, 700), Modifier.weight(1f).semantics { heading() }, align = TextAlign.Center)
+    IconButton(SetiveIcon.Right, "다음 달", { onMonth(month.plusMonths(1)) }, enabled = month < YearMonth.from(today))
+}
+
+/** 요일과 그달의 날짜 */
+@Composable
+internal fun MonthGrid(month: YearMonth, day: @Composable (LocalDate) -> Unit) = WeekGrid(Modifier.bleed(Gutter - 6.fixed)) {
+    WEEKDAYS.forEach { Txt("$it", textStyle(0.8125), Modifier.padding(vertical = 0.25.rem), color = LocalColors.current.ink2, align = TextAlign.Center) }
+    repeat(month.atDay(1).dayOfWeek.value % 7) { Spacer(Modifier) }
+    for (n in 1..month.lengthOfMonth()) day(month.atDay(n))
+}
+
+/** 날짜 한 칸. 운동한 횟수를 점으로 세 개까지 표시. 횟수를 보여 주지 않는 달력에서는 [times]가 null */
+@Composable
+internal fun Day(date: LocalDate, times: Int?, selected: Boolean, today: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+    val count = times ?: 0
     val colors = LocalColors.current
     val edge = 2.fixed
     val ink = if (selected) colors.onCta else if (count > 0) colors.done else colors.ink
@@ -175,7 +201,8 @@ private fun Day(date: LocalDate, count: Int, selected: Boolean, today: Boolean, 
     val round = RoundedCornerShape((Radius.medium - 2).fixed)
     Column(
         Modifier
-            .pick(RoundedCornerShape(Radius.medium.fixed), selected, onClick = onClick)
+            .alpha(if (enabled) 1f else 0.35f)
+            .pick(RoundedCornerShape(Radius.medium.fixed), selected, enabled, onClick = onClick)
             .semantics { contentDescription = monthDay(date) + (if (count > 0) ", 운동 ${count}회" else "") + if (today) ", 오늘" else "" }
             .heightIn(min = 3.rem)
             .padding(edge)
@@ -185,7 +212,7 @@ private fun Day(date: LocalDate, count: Int, selected: Boolean, today: Boolean, 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Txt("${date.dayOfMonth}", textStyle(1.0, if (count > 0 && !selected) 800 else 600, 1.0, number = true, tabular = false), Modifier.semantics { hideFromAccessibility() }, color = ink)
-        Row(Modifier.height(0.375.rem), Arrangement.spacedBy(2.fixed)) {
+        if (times != null) Row(Modifier.height(0.375.rem), Arrangement.spacedBy(2.fixed)) {
             val width = if (LocalFit.current == Fit.Tiny) 0.4375.rem else 0.75.rem
             repeat(minOf(count, 3)) { Spacer(Modifier.width(width).fillMaxHeight().background(ink, RoundedCornerShape(2.fixed))) }
         }

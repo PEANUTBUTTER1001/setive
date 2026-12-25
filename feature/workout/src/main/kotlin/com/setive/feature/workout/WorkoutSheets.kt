@@ -40,6 +40,7 @@ import com.setive.core.domain.workout.SetKind
 import com.setive.core.domain.workout.anyDone
 import com.setive.core.domain.workout.doneCount
 import com.setive.core.domain.workout.item
+import com.setive.core.domain.workout.lateFinishText
 import com.setive.core.domain.workout.slots
 
 /** 열려 있는 아래 창 하나. 화면을 옮겨도 이어지도록 앱의 맨 위에 둠 */
@@ -61,14 +62,20 @@ fun WorkoutSheets(viewModel: WorkoutViewModel, state: RecordState.Ready, phone: 
             )
 
             is WorkoutSheet.Busy -> if (workout != null) {
+                val late = now.lateAt
+                val replace = when {
+                    late != null -> listOf(
+                        SheetChoice("마지막 세트 시각으로 저장하고 새로 시작", ButtonKind.Text) { viewModel.replaceWith(now.start, late) },
+                        SheetChoice("지금 시각으로 저장하고 새로 시작", ButtonKind.Text) { viewModel.replaceWith(now.start) },
+                    )
+                    workout.anyDone -> listOf(SheetChoice("완료한 세트 저장하고 새로 시작", ButtonKind.Text) { viewModel.replaceWith(now.start) })
+                    else -> listOf(SheetChoice("삭제하고 새로 시작", ButtonKind.DangerText) { viewModel.replaceWith(now.start) })
+                }
                 ConfirmSheet(
-                    "진행 중인 운동이 있습니다", "${workout.name} · 완료 ${workout.doneCount}세트", close,
+                    "진행 중인 운동이 있습니다",
+                    "${workout.name} · 완료 ${workout.doneCount}세트" + late?.let { "\n" + lateFinishText(it, viewModel.clock.millis()) }.orEmpty(), close,
                     SheetChoice("이어서 하기", act = viewModel::resume),
-                    if (workout.anyDone) {
-                        SheetChoice("완료한 세트 저장하고 새로 시작", ButtonKind.Text) { viewModel.replaceWith(now.start) }
-                    } else {
-                        SheetChoice("삭제하고 새로 시작", ButtonKind.DangerText) { viewModel.replaceWith(now.start) }
-                    },
+                    *replace.toTypedArray(),
                     SheetChoice("취소", ButtonKind.Text, close),
                 )
             }
@@ -195,7 +202,8 @@ private fun SetMenu(viewModel: WorkoutViewModel, state: RecordState.Ready, sheet
 @Composable
 private fun FinishSheet(viewModel: WorkoutViewModel, sheet: WorkoutSheet.Finish, close: () -> Unit) {
     val colors = LocalColors.current
-    val body = "완료한 ${if (sheet.done > 0) "${sheet.done}세트를" else "워밍업을"} 저장합니다." + when {
+    val late = sheet.lateAt
+    val body = late?.let { lateFinishText(it, viewModel.clock.millis()) + "\n" }.orEmpty() + "완료한 ${if (sheet.done > 0) "${sheet.done}세트를" else "워밍업을"} 저장합니다." + when {
         sheet.left > 0 -> "\n하지 않은 ${sheet.left}세트는 기록에 남지 않습니다."
         sheet.anyLeft -> "\n하지 않은 워밍업·드롭 세트는 기록에 남지 않습니다."
         else -> ""
@@ -224,7 +232,12 @@ private fun FinishSheet(viewModel: WorkoutViewModel, sheet: WorkoutSheet.Finish,
             }
         }
         SheetActions {
-            SetiveButton("운동 끝내기", { viewModel.finish(sheet.chosen) }, Modifier.fillMaxWidth())
+            if (late == null) {
+                SetiveButton("운동 끝내기", { viewModel.finish(sheet.chosen) }, Modifier.fillMaxWidth())
+            } else {
+                SetiveButton("마지막 세트 시각으로 끝내기", { viewModel.finish(sheet.chosen, late) }, Modifier.fillMaxWidth())
+                SetiveButton("지금 시각으로 끝내기", { viewModel.finish(sheet.chosen) }, Modifier.fillMaxWidth(), ButtonKind.Text)
+            }
             SetiveButton("계속하기", close, Modifier.fillMaxWidth(), ButtonKind.Text)
         }
     }
