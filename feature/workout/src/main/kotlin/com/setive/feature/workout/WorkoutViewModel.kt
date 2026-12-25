@@ -46,6 +46,9 @@ sealed interface Start {
     data class Timer(val sec: Int) : Start
     data object Rest : Start
 
+    /** 세트의 운동 시간을 잼 */
+    data class Timed(val itemId: String, val setId: String) : Start
+
     /** 지난 운동과 같은 구성 */
     data class Repeat(val workoutId: String) : Start
 
@@ -60,8 +63,11 @@ sealed interface WorkoutSheet {
     /** 다른 운동이 진행 중 */
     data class Busy(val start: Start, val lateAt: Long? = null) : WorkoutSheet
 
-    /** 세트 휴식 중에 따로 타이머를 켬 */
-    data class NewTimer(val sec: Int) : WorkoutSheet
+    /** 세트 휴식이나 운동 시간을 재는 중에 따로 타이머를 켬 */
+    data class NewTimer(val sec: Int, val timed: Boolean = false) : WorkoutSheet
+
+    /** 따로 켠 타이머가 돌거나 다른 세트를 재는 중에 운동 시간을 재려 함 */
+    data class StartTimed(val start: Start.Timed, val timed: Boolean) : WorkoutSheet
 
     /** 따로 켠 타이머가 도는 중에 세트를 완료 */
     data class StartRest(val itemId: String, val setId: String) : WorkoutSheet
@@ -113,10 +119,10 @@ class WorkoutViewModel @Inject constructor(
     private val store: RecordStore,
     val timer: TimerController,
     val messages: Messages,
+    val session: WorkoutSession,
     val clock: Clock,
     private val saved: SavedStateHandle,
 ) : ViewModel() {
-    val session = WorkoutSession(store, timer, messages, clock::millis)
     val records = store.state
     val settings = store.state.map { store.settings }.stateIn(viewModelScope, SharingStarted.Eagerly, store.settings)
     val sheet = MutableStateFlow<WorkoutSheet?>(null)
@@ -135,7 +141,9 @@ class WorkoutViewModel @Inject constructor(
     private val active get() = store.ready?.records?.active
 
     init {
-        session.openItem.value = saved[OPEN_ITEM]
+        // 화면 없이 세트가 완료되어 다음 종목으로 넘어갔으면 그 종목을 유지
+        session.openItem.value = session.openItem.value ?: saved[OPEN_ITEM]
+        session.errors.value = emptyMap()
         viewModelScope.launch { session.openItem.collect { saved[OPEN_ITEM] = it } }
         viewModelScope.launch {
             // 앱을 다시 열었거나 기록을 되찾았으면 할 차례인 종목을 펼침
@@ -144,6 +152,13 @@ class WorkoutViewModel @Inject constructor(
                 if (workout.items.isNotEmpty() && workout.item(session.openItem.value) == null) {
                     session.openItem.value = (workout.next()?.item ?: workout.items.first()).id
                 }
+                // 종료를 묻는 사이에 재던 세트가 완료되면 그 세트까지 넣어 다시 물음
+                val asked = when (val now = sheet.value) {
+                    WorkoutSheet.FinishEmpty -> 0
+                    is WorkoutSheet.Finish -> now.done
+                    else -> return@collect
+                }
+                if (!finishing && workout.doneCount != asked) requestFinish()
             }
         }
     }
@@ -152,10 +167,13 @@ class WorkoutViewModel @Inject constructor(
 
     fun request(start: Start) {
         val starting = start.isWorkout
-        val rest = timer.timer.value?.let { it.isLive && it.rest != null } == true
+        val live = timer.timer.value?.takeIf { it.isLive }
         when {
             starting && active != null -> sheet.value = WorkoutSheet.Busy(start, active?.lateFinish(clock.millis()))
-            start is Start.Timer && rest -> sheet.value = WorkoutSheet.NewTimer(start.sec)
+            start is Start.Timer && live?.rest != null -> sheet.value = WorkoutSheet.NewTimer(start.sec, live.timed)
+            start is Start.Timed && !session.canTime(start.itemId, start.setId) -> Unit
+            start is Start.Timed && live != null && (live.timed || live.rest == null) -> sheet.value = WorkoutSheet.StartTimed(start, live.timed)
+            start is Start.Rest && live?.timed == true -> messages.show("재고 있는 세트를 먼저 끝내야 합니다")
             else -> askThen(start)
         }
     }
@@ -192,12 +210,19 @@ class WorkoutViewModel @Inject constructor(
             is Start.Repeat -> session.repeat(start.workoutId)
             is Start.Timer -> timer.start(start.sec)
             Start.Rest -> session.startRest()
+            is Start.Timed -> session.startTimed(start.itemId, start.setId)
         }
         when (start) {
             is Start.Routine, Start.Free, is Start.Repeat -> send(WorkoutEvent.OpenWorkout)
             is Start.Timer -> send(WorkoutEvent.OpenTimer)
-            Start.Rest -> Unit
+            Start.Rest, is Start.Timed -> Unit
         }
+    }
+
+    /** 돌고 있던 타이머를 끝내고 운동 시간을 잼 */
+    fun replaceTimer(start: Start.Timed) {
+        sheet.value = null
+        askThen(start)
     }
 
     fun startNewTimer(sec: Int) {
@@ -308,6 +333,7 @@ private val Start.text
         is Start.Repeat -> "repeat:$workoutId"
         is Start.Timer -> "timer:$sec"
         Start.Rest -> "rest"
+        is Start.Timed -> "timed:$itemId,$setId"
     }
 
 private fun startOf(text: String): Start = when (text.substringBefore(':')) {
@@ -315,5 +341,6 @@ private fun startOf(text: String): Start = when (text.substringBefore(':')) {
     "repeat" -> Start.Repeat(text.substringAfter(':'))
     "timer" -> Start.Timer(text.substringAfter(':').toIntOrNull() ?: RestTimer.DEFAULT_SEC)
     "rest" -> Start.Rest
+    "timed" -> text.substringAfter(':').split(',').let { (item, set) -> Start.Timed(item, set) }
     else -> Start.Free
 }

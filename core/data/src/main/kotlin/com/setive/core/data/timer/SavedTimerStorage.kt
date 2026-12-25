@@ -33,6 +33,8 @@ class SavedTimerStorage @Inject constructor(@ApplicationContext private val cont
             rest = prefs.getString("restTitle", null)?.let {
                 RestLabel(prefs.getString("restItem", null), prefs.getString("restSet", null), it, prefs.getString("restNext", null).orEmpty())
             },
+            timed = prefs.getBoolean("timed", false),
+            prepareSec = prefs.getInt("prepare", 0),
         )
         return SavedTimer(timer, prefs.getInt("boot", -1), prefs.getLong("wallEndAt", 0)).restore(bootCount, now, wallNow)
     }
@@ -51,7 +53,10 @@ class SavedTimerStorage @Inject constructor(@ApplicationContext private val cont
         putBoolean("noteOff", timer.notificationDismissed)
         putBoolean("windowOff", timer.windowDismissed)
         putInt("boot", bootCount)
-        putLong("wallEndAt", wallNow + timer.leftMs(now))
+        // 다 잰 세트는 완료하기 전에 휴대폰이 꺼져도 끝난 시각을 알 수 있게 함
+        putLong("wallEndAt", wallNow + if (timer.awaitsFinish) timer.endAt - now else timer.leftMs(now))
+        putBoolean("timed", timer.timed)
+        putInt("prepare", timer.prepareSec)
         // null을 넣으면 그 항목이 지워짐
         putString("restTitle", timer.rest?.title)
         putString("restNext", timer.rest?.next)
@@ -65,6 +70,7 @@ class SavedTimerStorage @Inject constructor(@ApplicationContext private val cont
         notificationAsked = prefs.getBoolean("notificationAsked", false),
         sound = prefs.getBoolean("sound", true),
         vibration = prefs.getBoolean("vibration", true),
+        prepareSec = prefs.getInt("prepareSec", RestTimer.PREPARE_SEC),
     )
 
     override fun saveOptions(options: TimerOptions) = prefs.edit(commit = true) {
@@ -73,5 +79,6 @@ class SavedTimerStorage @Inject constructor(@ApplicationContext private val cont
         putBoolean("notificationAsked", options.notificationAsked)
         putBoolean("sound", options.sound)
         putBoolean("vibration", options.vibration)
+        putInt("prepareSec", options.prepareSec)
     }
 }

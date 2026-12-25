@@ -62,6 +62,7 @@ object PrototypeData {
     /** 타이머가 따로 보관하는 설정 */
     fun options(o: JSONObject) = TimerOptions(
         autoWindow = o.getBoolean("pip"), windowHintSeen = o.getBoolean("pipHint"), sound = o.getBoolean("sound"), vibration = o.getBoolean("vib"),
+        prepareSec = o.optInt("prep", TimerOptions().prepareSec),
     )
 
     fun exercise(o: JSONObject) = Exercise(

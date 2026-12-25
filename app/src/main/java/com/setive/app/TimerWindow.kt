@@ -52,10 +52,10 @@ object TimerWindow {
         }
         val plus = action(TimerAction.Plus, R.drawable.timer_ic_plus15, R.string.timer_plus)
         return if (timer.status == TimerStatus.Running) {
-            listOf(
+            listOfNotNull(
                 action(TimerAction.Pause, R.drawable.timer_ic_pause, R.string.timer_pause),
                 plus,
-                action(TimerAction.End, R.drawable.timer_ic_skip, if (timer.rest == null) R.string.timer_end else R.string.timer_end_rest),
+                if (timer.timed) null else action(TimerAction.End, R.drawable.timer_ic_skip, if (timer.rest == null) R.string.timer_end else R.string.timer_end_rest),
             )
         } else {
             listOf(

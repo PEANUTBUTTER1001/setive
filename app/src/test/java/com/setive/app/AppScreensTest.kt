@@ -60,6 +60,12 @@ abstract class AppScreenTest private constructor(private val scene: String, case
                 waitForIdle()
                 onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -9999f) }
             }
+            "sheet-prepare-error" -> {
+                onNodeWithContentDescription("초").performTextReplacement("61")
+                onNodeWithText("저장").performScrollTo().performClick()
+                waitForIdle()
+                onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -9999f) }
+            }
             "routine-error", "exform-error" -> onNodeWithText(if (scene == "routine-error") "저장" else "만들기").performClick()
             "exercise-volume" -> {
                 onNodeWithText("전체").performScrollTo().performClick()
@@ -80,6 +86,7 @@ abstract class AppScreenTest private constructor(private val scene: String, case
             "sheet-note" -> viewModel.sheet.value = WorkoutSheet.Note(item)
             "sheet-busy-late" -> viewModel.request(Start.Free)
             "sheet-finish", "sheet-finish-late" -> viewModel.requestFinish()
+            "sheet-time-set" -> viewModel.request(Start.Timed(item, app.store.ready!!.records.active!!.item(item)!!.sets.first { !it.done }.id))
             "sheet-plates", "sheet-smith" -> viewModel.openPlates(item)
         }
         settle()
@@ -139,6 +146,16 @@ class WorkoutTypesTest(scene: String, case: Case) : AppScreenTest(scene, case) {
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class TimerScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
     companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("timer-idle", "timer-error", "timer-running", "timer-paused", "timer-over", "timer-rest") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class TimedSetScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("workout-timing", "workout-timing-paused", "timer-timing", "home-timing", "sheet-time-set") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class PrepareScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("workout-timing-ready", "workout-timing-ready-paused", "timer-timing-ready", "home-timing-ready", "sheet-prepare", "sheet-prepare-error") }
 }
 
 @RunWith(ParameterizedRobolectricTestRunner::class)

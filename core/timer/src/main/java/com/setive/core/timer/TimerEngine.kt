@@ -41,9 +41,18 @@ class TimerEngine @Inject constructor(
 
     override fun now(): Long = SystemClock.elapsedRealtime()
 
-    override fun start(sec: Int, rest: RestLabel?) {
-        notifier.cancelEnded()
-        set(RestTimer.start(maxOf(System.currentTimeMillis(), (timer.value?.id ?: 0) + 1), sec, now(), rest))
+    override fun start(sec: Int, rest: RestLabel?, agoMs: Long) = begin { id -> RestTimer.start(id, sec, now() - agoMs, rest) }
+
+    override fun startTimed(sec: Int, set: RestLabel) = begin { id -> RestTimer.start(id, sec, now(), set, timed = true, prepareSec = options.value.prepareSec) }
+
+    private fun begin(create: (Long) -> RestTimer) {
+        clearEnded()
+        set(create(maxOf(System.currentTimeMillis(), (timer.value?.id ?: 0) + 1)))
+    }
+
+    /** 운동 시간이 끝나 휴식으로 이어질 때는 방금 띄운 종료 알림을 남겨 둠 */
+    private fun clearEnded() {
+        if (timer.value?.awaitsFinish != true) notifier.cancelEnded()
     }
 
     override fun pause() = change { it.pause(now()) }
@@ -53,7 +62,8 @@ class TimerEngine @Inject constructor(
     override fun adjust(deltaSec: Int) {
         val current = live() ?: return
         if (isPast()) return expire()
-        current.adjust(deltaSec, now())?.let(::set) ?: expire()
+        val next = current.adjust(deltaSec, now())
+        if (next != null) set(next) else if (!current.timed) expire()
     }
 
     override fun reset() {
@@ -62,11 +72,13 @@ class TimerEngine @Inject constructor(
     }
 
     override fun restart() {
-        timer.value?.let { start(it.initialSec, it.rest) }
+        val current = timer.value ?: return
+        val rest = current.rest
+        if (current.timed && rest != null) startTimed(current.initialSec, rest) else start(current.initialSec, rest)
     }
 
     override fun end() {
-        notifier.cancelEnded()
+        clearEnded()
         set(null)
     }
 
@@ -159,6 +171,11 @@ class TimerEngine @Inject constructor(
         if (timer?.status == TimerStatus.Running) {
             alarm.schedule(timer, now())
             countdown = scope.launch {
+                // 준비가 끝나면 알림의 이름과 시간을 바꿈
+                while (timer.isPreparing(now())) {
+                    delay(timer.leftMs(now()) - timer.spanSec * 1000L)
+                    if (!timer.isPreparing(now())) showOngoing(this@TimerEngine.timer.value)
+                }
                 while (timer.leftMs(now()) > 0) delay(timer.leftMs(now()))
                 expire()
             }

@@ -39,6 +39,7 @@ import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.Records
 import com.setive.core.domain.workout.StatMetric
 import com.setive.core.domain.workout.WeightUnit
+import com.setive.core.domain.workout.WorkoutSession
 import com.setive.core.domain.workout.change
 import com.setive.core.domain.workout.settings
 import com.setive.feature.exercise.ExerciseFormScreen
@@ -56,6 +57,7 @@ import com.setive.feature.settings.BackupSheet
 import com.setive.feature.settings.BackupSheets
 import com.setive.feature.settings.BackupViewModel
 import com.setive.feature.settings.Document
+import com.setive.feature.settings.PrepareTimeSheet
 import com.setive.feature.workout.PhoneActions
 import com.setive.core.domain.timer.TimerPermissions
 import com.setive.feature.workout.WorkoutSheets
@@ -79,7 +81,8 @@ class PrototypeScene(private val name: String) {
     private val library = builtInLibrary()
     val store = MemoryRecords(PrototypeData.records(records), library)
     val timer = MemoryTimer(clock::millis)
-    val viewModel = WorkoutViewModel(store, timer, Messages(), clock, SavedStateHandle())
+    private val messages = Messages()
+    val viewModel = WorkoutViewModel(store, timer, messages, WorkoutSession(store, timer, messages, clock::millis), clock, SavedStateHandle())
     val openItem = state.text("open").ifEmpty { null }
     private val format = BackupJson(library.exercises)
     private val backups = BackupViewModel(RuntimeEnvironment.getApplication(), store, timer, format, viewModel.messages, clock, MemoryAutoBackup(autoBackup()))
@@ -101,7 +104,7 @@ class PrototypeScene(private val name: String) {
     init {
         records.optJSONObject("timer")?.let { t ->
             val rest = if (t.getString("kind") == "solo") null else RestLabel(t.text("itemId").ifEmpty { null }, t.text("setId").ifEmpty { null }, "", "")
-            timer.start(t.getInt("init"), rest)
+            if (t.getString("kind") == "set") timer.startTimed(t.getInt("init"), rest!!) else timer.start(t.getInt("init"), rest)
             val status = mapOf("run" to TimerStatus.Running, "pause" to TimerStatus.Paused, "over" to TimerStatus.Over).getValue(t.getString("st"))
             val left = if (status == TimerStatus.Over) 0 else state.getLong("left")
             timer.timer.update { it!!.copy(status = status, spanSec = t.getInt("span"), endAt = clock.millis() + left, leftMs = left) }
@@ -150,6 +153,8 @@ class PrototypeScene(private val name: String) {
         timer.updateOptions { chosen.copy(windowHintSeen = it.windowHintSeen) }
         backups.sheet.value = backupSheet()
     }
+
+    private val prepareSec = timer.options.value.prepareSec
 
     /** 커서와 굵은 테두리 없이 견주려고 입력을 마침 */
     var clearFocus: () -> Unit = {}
@@ -214,6 +219,7 @@ class PrototypeScene(private val name: String) {
                 RestTimeSheet("${ready.exercises[id].name} 기본 휴식", sec, {}, "공통 기본값 쓰기 (${durationText(rest)})") {}
             }
             "sheet-default-rest" -> RestTimeSheet("기본 휴식", rest, {}, null) {}
+            "sheet-prepare", "sheet-prepare-error" -> PrepareTimeSheet(prepareSec, {}) {}
             "sheet-leave" -> LeaveSheet({}, {})
             "sheet-record" -> RecordMenuSheet(record(ready), {}, {}, {}, {})
             "sheet-record-delete" -> RecordDeleteSheet(record(ready), ready, editor, {}, {})

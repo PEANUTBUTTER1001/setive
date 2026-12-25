@@ -58,7 +58,7 @@ import com.setive.core.domain.timer.timerBlocks
 import com.setive.core.domain.workout.settings
 import kotlinx.coroutines.delay
 
-/** 크게 보는 타이머. 따로 켠 타이머와 세트 휴식이 함께 씀 */
+/** 크게 보는 타이머. 따로 켠 타이머, 세트 휴식, 운동 시간이 함께 씀 */
 @Composable
 fun TimerScreen(viewModel: WorkoutViewModel, phone: PhoneActions, onSettings: () -> Unit, onBack: () -> Unit) {
     val controller = viewModel.timer
@@ -68,7 +68,7 @@ fun TimerScreen(viewModel: WorkoutViewModel, phone: PhoneActions, onSettings: ()
     val picked by viewModel.pickedSec.collectAsStateWithLifecycle()
     val now = timer
     Column(Modifier.fillMaxSize()) {
-        TopBar(if (now == null || now.status == TimerStatus.Ready || now.rest == null) "휴식 타이머" else "휴식", onBack)
+        TopBar(if (now == null || now.status == TimerStatus.Ready || now.rest == null) "휴식 타이머" else if (now.timed) "운동 시간" else "휴식", onBack)
         Column(
             Modifier.weight(1f).verticalScroll(rememberScrollState())
                 .padding(start = Gutter, end = Gutter, top = 0.5.rem, bottom = 1.5.rem),
@@ -81,13 +81,13 @@ fun TimerScreen(viewModel: WorkoutViewModel, phone: PhoneActions, onSettings: ()
                 )
             } else {
                 ActiveTimer(
-                    now, permissions, controller,
+                    now, permissions, controller, viewModel.session::adjustTimer,
                     onReset = {
                         viewModel.pickedSec.value = now.initialSec
                         controller.reset()
                     },
                     onEnd = {
-                        controller.end()
+                        if (now.timed) viewModel.session.stopByButton() else controller.end()
                         if (now.rest != null) onBack()
                     },
                     onSmallWindow = phone.openSmallWindow,
@@ -138,6 +138,7 @@ private fun ActiveTimer(
     timer: RestTimer,
     permissions: TimerPermissions,
     controller: TimerController,
+    onAdjust: (Int) -> Unit,
     onReset: () -> Unit,
     onEnd: () -> Unit,
     onSmallWindow: () -> Unit,
@@ -146,19 +147,20 @@ private fun ActiveTimer(
     val now = rememberNow(timer, controller::now)
     val paused = timer.status == TimerStatus.Paused
     val over = timer.status == TimerStatus.Over
+    val preparing = timer.isPreparing(now)
     val tiny = LocalFit.current == Fit.Tiny
 
     Face(
-        label = if (over) "휴식 끝" else if (paused) "멈춤" else timer.rest?.title ?: "휴식 중",
-        time = clockText(timer.leftSec(now)),
-        background = if (paused || over) colors.surface else colors.rest,
-        content = if (paused || over) colors.ink else colors.onRest,
+        label = if (over) timer.endedText else if (paused) "멈춤" else if (timer.timed) timer.phaseName(now) else timer.rest?.title ?: "휴식 중",
+        time = clockText(timer.shownSec(now)),
+        background = if (paused || over) colors.surface else if (preparing) colors.prepare else if (timer.timed) colors.cta else colors.rest,
+        content = if (paused || over) colors.ink else if (preparing) colors.onPrepare else if (timer.timed) colors.onCta else colors.onRest,
         icon = if (over) SetiveIcon.Check else if (paused) SetiveIcon.Pause else null,
     ) {
         TimerBlocks(
             timerBlocks(timer.spanSec, timer.leftMs(now)),
-            on = if (paused || over) colors.control else colors.onRest,
-            off = if (paused || over) colors.line else colors.restOff,
+            on = if (paused || over) colors.control else if (preparing) colors.onPrepare else if (timer.timed) colors.onCta else colors.onRest,
+            off = if (paused || over) colors.line else if (preparing) colors.prepareOff else if (timer.timed) colors.ctaOff else colors.restOff,
             modifier = Modifier.padding(top = 1.rem).fillMaxWidth().height(2.5.rem),
         )
     }
@@ -166,10 +168,10 @@ private fun ActiveTimer(
     if (timer.isLive) {
         val narrow = if (tiny) PaddingValues(0.25.rem, 0.5.rem) else PaddingValues(0.625.rem, 0.5.rem)
         val minus = @Composable { m: Modifier ->
-            SetiveButton("−15초", { controller.adjust(-RestTimer.STEP_SEC) }, m, ButtonKind.Text, size = 1.0625, minHeight = 3.75.rem, padding = narrow, description = "15초 줄이기")
+            SetiveButton("−15초", { onAdjust(-RestTimer.STEP_SEC) }, m, ButtonKind.Text, size = 1.0625, minHeight = 3.75.rem, padding = narrow, description = "15초 줄이기")
         }
         val plus = @Composable { m: Modifier ->
-            SetiveButton("+15초", { controller.adjust(RestTimer.STEP_SEC) }, m, ButtonKind.Text, size = 1.0625, minHeight = 3.75.rem, padding = narrow, description = "15초 늘리기")
+            SetiveButton("+15초", { onAdjust(RestTimer.STEP_SEC) }, m, ButtonKind.Text, size = 1.0625, minHeight = 3.75.rem, padding = narrow, description = "15초 늘리기")
         }
         val toggle = @Composable { m: Modifier ->
             SetiveButton(
@@ -194,7 +196,7 @@ private fun ActiveTimer(
         delay(600)
         settled = true
     }
-    val rest = listOf(
+    val rest = if (timer.timed) listOf("처음부터" to controller::restart, "그만하기" to onEnd) else listOf(
         "초기화" to onReset,
         "재시작" to controller::restart,
         (if (over) "닫기" else if (timer.rest == null) "종료" else "건너뛰기") to onEnd,

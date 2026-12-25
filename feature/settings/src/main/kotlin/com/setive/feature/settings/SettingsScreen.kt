@@ -62,6 +62,7 @@ import com.setive.core.domain.settings.ThemeChoice
 import com.setive.core.domain.timer.TimerController
 import com.setive.core.domain.timer.TimerPermissions
 import com.setive.core.domain.timer.durationText
+import com.setive.core.domain.timer.prepareText
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.RecordStore
 import com.setive.core.domain.workout.WeightUnit
@@ -163,6 +164,16 @@ fun SettingsScreen(
                         }
                     }
                 },
+                {
+                    LinkSetting("준비 시간", prepareText(options.prepareSec)) {
+                        sheets.show { close ->
+                            PrepareTimeSheet(options.prepareSec, close) { sec ->
+                                close()
+                                timer.updateOptions { it.copy(prepareSec = sec) }
+                            }
+                        }
+                    }
+                },
                 { LinkSetting("봉과 원판", "봉 ${trimmed(settings.plateSetup.bar)}${settings.unit.label}", onPlates) },
                 {
                     SwitchSetting("신기록 안내", if (settings.announceBest) "세트를 완료할 때 화면에 알립니다." else "운동을 끝낸 뒤 요약에서 확인합니다.", settings.announceBest) { on ->
@@ -187,7 +198,7 @@ fun SettingsScreen(
                     val missing = when {
                         !permissions.notificationAllowed -> "다른 앱에서 남은 시간을 볼 수 없습니다."
                         !permissions.notification -> "남은 시간 알림이 꺼져 있습니다."
-                        !permissions.endNotification -> "휴식 종료 알림이 꺼져 있습니다."
+                        !permissions.endNotification -> "시간 종료 알림이 꺼져 있습니다."
                         else -> null
                     }
                     if (permissions.canAskNotification) Permission("알림", missing, "허용", phone.askNotification) else Permission("알림", missing, "설정에서 허용", phone.openNotificationSettings)

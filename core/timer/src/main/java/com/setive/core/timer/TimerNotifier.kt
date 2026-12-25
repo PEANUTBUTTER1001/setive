@@ -21,6 +21,7 @@ import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerOptions
 import com.setive.core.domain.timer.TimerStatus
 import com.setive.core.domain.timer.clockText
+import com.setive.core.domain.timer.durationText
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 
@@ -40,13 +41,16 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
     }
 
     /**
-     * 휴식 종료 알림의 소리와 진동을 설정에 맞춤. 만든 채널의 소리는 앱이 바꿀 수 없어 조합마다 따로 두고, 쓰는 것 하나만 남김.
+     * 종료 알림의 소리와 진동을 설정에 맞춤. 만든 채널의 소리는 앱이 바꿀 수 없어 조합마다 따로 두고, 쓰는 것 하나만 남김.
      * 휴대폰 설정에서 낮추거나 끈 중요도는 새 채널에도 이어받음
      */
     fun setSignal(options: TimerOptions) {
         val name = endChannel(options)
         val old = endChannels()
-        if (old.map { it.id.substringBefore(AGAIN) } == listOf(name)) return
+        if (old.map { it.id.substringBefore(AGAIN) } == listOf(name)) {
+            // 이미 있는 채널은 이름과 설명만 바뀜
+            return create(old.single().id, old.single().importance, options)
+        }
         val importance = old.minOfOrNull { it.importance } ?: NotificationManager.IMPORTANCE_HIGH
         // 지웠던 채널을 같은 이름으로 만들면 예전에 켜거나 끈 상태까지 되살아나고 앱이 바꿀 수 없음. 이어받을 값과 다르면 새 이름을 씀
         val id = (0..MOST_AGAIN).map { if (it == 0) name else "$name$AGAIN$it" }.first { id ->
@@ -77,7 +81,7 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
     val isOn: Boolean
         get() = isAllowed && manager.getNotificationChannelCompat(ONGOING)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
 
-    /** 알림 권한과 휴식 종료 알림 채널이 모두 켜져 있는지 */
+    /** 알림 권한과 종료 알림 채널이 모두 켜져 있는지 */
     val isEndOn: Boolean
         get() = isAllowed && endChannels().none { it.importance == NotificationManager.IMPORTANCE_NONE }
 
@@ -91,10 +95,15 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
     fun showOngoing(timer: RestTimer, now: Long) {
         if (!isAllowed) return
         val running = timer.status == TimerStatus.Running
+        val preparing = timer.isPreparing(now)
         val left = timer.leftMs(now)
+        // 준비 중이면 시작까지 남은 시간을 셈
+        val shown = if (preparing) left - timer.spanSec * 1000L else left
         val builder = NotificationCompat.Builder(context, ONGOING)
             .setSmallIcon(R.drawable.timer_ic_timer)
-            .setContentTitle(if (running) name(timer) else context.getString(R.string.timer_paused, name(timer)))
+            .setContentTitle(
+                if (!running) context.getString(R.string.timer_paused, name(timer)) else if (preparing) context.getString(R.string.timer_preparing, name(timer)) else name(timer),
+            )
             .setContentIntent(TimerIntents.openApp(context, timer))
             .setDeleteIntent(TimerIntents.broadcast(context, TimerAction.NotificationDismissed, timer.id))
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
@@ -103,7 +112,7 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
             .setOnlyAlertOnce(true)
             .setRequestPromotedOngoing(true)
         if (running) {
-            builder.setWhen(System.currentTimeMillis() + left)
+            builder.setWhen(System.currentTimeMillis() + shown)
                 .setShowWhen(true)
                 .setUsesChronometer(true)
                 .setChronometerCountDown(true)
@@ -111,7 +120,7 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
                 .setTimeoutAfter(left.coerceAtLeast(1))
                 .addAction(action(TimerAction.Pause, timer, R.drawable.timer_ic_pause, R.string.timer_pause))
         } else {
-            val leftText = clockText(timer.leftSec(now))
+            val leftText = clockText(timer.shownSec(now))
             builder.setShowWhen(false)
                 .setContentText(context.getString(R.string.timer_left, leftText))
                 .setShortCriticalText(leftText)
@@ -120,7 +129,8 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
                 .addAction(action(TimerAction.Resume, timer, R.drawable.timer_ic_play, R.string.timer_resume))
         }
         builder.addAction(action(TimerAction.Plus, timer, R.drawable.timer_ic_plus15, R.string.timer_plus))
-            .addAction(action(TimerAction.End, timer, R.drawable.timer_ic_skip, if (timer.rest == null) R.string.timer_end else R.string.timer_end_rest))
+        // 재던 세트를 끝내는 일은 기록이 바뀌므로 앱 안에서만 함
+        if (!timer.timed) builder.addAction(action(TimerAction.End, timer, R.drawable.timer_ic_skip, if (timer.rest == null) R.string.timer_end else R.string.timer_end_rest))
         manager.notify(ONGOING_ID, builder.build())
     }
 
@@ -133,8 +143,8 @@ class TimerNotifier @Inject constructor(@ApplicationContext private val context:
             END_ID,
             NotificationCompat.Builder(context, endChannels().firstOrNull()?.id ?: endChannel(options))
                 .setSmallIcon(R.drawable.timer_ic_timer)
-                .setContentTitle(text(R.string.timer_over))
-                .setContentText(timer.rest?.next ?: text(R.string.timer_name))
+                .setContentTitle(text(if (timer.timed) R.string.timer_over_timed else R.string.timer_over))
+                .setContentText(if (timer.timed) "${name(timer)} · ${durationText(timer.spanSec)}" else timer.rest?.next ?: text(R.string.timer_name))
                 .setContentIntent(TimerIntents.openApp(context, timer))
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

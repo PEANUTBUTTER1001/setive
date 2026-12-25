@@ -185,6 +185,7 @@ class BackupJson(private val builtIn: List<Exercise>) : RecordFormat {
         .put("unit", it.unit.label).put("rest", it.restSec).put("auto", it.autoRest).put("pr", it.announceBest)
         .put("theme", themes.getValue(it.theme)).put("text", it.textSize.ordinal)
         .put("sound", alerts.sound).put("vib", alerts.vibration).put("pip", alerts.autoWindow).put("pipHint", alerts.windowHintSeen)
+        .put("prep", alerts.prepareSec)
         .put(
             "plate",
             JSONObject().apply {
@@ -227,6 +228,7 @@ class BackupJson(private val builtIn: List<Exercise>) : RecordFormat {
         windowHintSeen = o.optBoolean("pipHint"),
         sound = o.optBoolean("sound", true),
         vibration = o.optBoolean("vib", true),
+        prepareSec = o.optInt("prep", RestTimer.PREPARE_SEC).takeIf { it in 0..RestTimer.MAX_PREPARE_SEC } ?: RestTimer.PREPARE_SEC,
     )
 
     private fun unit(label: String) = WeightUnit.entries.first { it.label == label }

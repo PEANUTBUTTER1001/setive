@@ -81,9 +81,15 @@ fun WorkoutSheets(viewModel: WorkoutViewModel, state: RecordState.Ready, phone: 
             }
 
             is WorkoutSheet.NewTimer -> ConfirmSheet(
-                "새 타이머를 시작하시겠습니까?", "진행 중인 세트 휴식을 끝냅니다.", close,
+                "새 타이머를 시작하시겠습니까?", if (now.timed) "지금 재고 있는 세트는 기록되지 않습니다." else "진행 중인 세트 휴식을 끝냅니다.", close,
                 SheetChoice("새 타이머 시작") { viewModel.startNewTimer(now.sec) },
-                SheetChoice("지금 휴식 유지", ButtonKind.Text, close),
+                SheetChoice(if (now.timed) "계속 재기" else "지금 휴식 유지", ButtonKind.Text, close),
+            )
+
+            is WorkoutSheet.StartTimed -> ConfirmSheet(
+                "운동 시간을 재시겠습니까?", if (now.timed) "지금 재고 있는 세트는 기록되지 않습니다." else "진행 중인 휴식 타이머를 끝냅니다.", close,
+                SheetChoice("시간 재기") { viewModel.replaceTimer(now.start) },
+                SheetChoice("지금 타이머 유지", ButtonKind.Text, close),
             )
 
             is WorkoutSheet.StartRest -> ConfirmSheet(

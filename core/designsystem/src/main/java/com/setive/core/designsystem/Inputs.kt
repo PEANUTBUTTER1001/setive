@@ -151,6 +151,7 @@ fun DigitField(
     errorText: String? = null,
     /** 고칠 수 있는 값임을 알리는 점선. 입력하는 동안은 숨김 */
     dots: Color? = null,
+    enabled: Boolean = true,
     onDone: () -> Unit = {},
     box: @Composable (focused: Boolean, inner: @Composable () -> Unit) -> Unit,
 ) {
@@ -179,6 +180,7 @@ fun DigitField(
             contentDescription = label
             if (errorText != null) error(errorText)
         },
+        enabled = enabled,
         textStyle = style,
         singleLine = true,
         cursorBrush = SolidColor(colors.cta),

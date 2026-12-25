@@ -84,6 +84,66 @@ class RestTimerTest {
         assertEquals(paused, SavedTimer(paused, 7, 0).restore(8, 10, 99))
     }
 
+    private val timed = RestTimer.start(1, 40, t0, RestLabel("i", "s", "플랭크 1세트", ""), timed = true)
+
+    @Test fun 운동_시간은_준비_5초_뒤부터_잰다() {
+        assertEquals(5, timed.shownSec(t0))
+        assertEquals(0, timed.measuredSec(t0 + 4_999))
+        assertEquals(1, timed.shownSec(t0 + 4_999))
+        assertEquals(40, timed.shownSec(t0 + 5_000))
+        assertEquals(0, timed.measuredSec(t0 + 5_999))
+        assertEquals(25, timed.measuredSec(t0 + 30_999))
+        assertEquals(40, timed.measuredSec(t0 + 45_000))
+    }
+
+    @Test fun 준비_시간을_정하거나_없앨_수_있다() {
+        val label = RestLabel("i", "s", "플랭크 1세트", "")
+        val long = RestTimer.start(1, 40, t0, label, timed = true, prepareSec = 10)
+        assertEquals(10, long.shownSec(t0))
+        assertTrue(long.isPreparing(t0 + 9_999))
+        assertEquals(40, long.shownSec(t0 + 10_000))
+        val none = RestTimer.start(1, 40, t0, label, timed = true, prepareSec = 0)
+        assertEquals(false, none.isPreparing(t0))
+        assertEquals(40, none.shownSec(t0))
+        assertEquals(12, none.measuredSec(t0 + 12_000))
+        // 재부팅한 뒤 시계가 과거여도 정한 준비 시간까지만
+        assertEquals(50, SavedTimer(long, 7, 5_050_000).restore(8, 20_000, 1_000_000).leftSec(20_000))
+        assertEquals(40, SavedTimer(none, 7, 5_040_000).restore(8, 20_000, 1_000_000).leftSec(20_000))
+        // 초기화하면 준비가 남지 않음
+        assertEquals(0, long.reset().prepareSec)
+    }
+
+    @Test fun 준비_시간은_0초부터_60초까지다() {
+        assertEquals(listOf(0, 7, 60), listOf("0", "7", "60").map(::parsePrepare))
+        listOf("", "61", "a", "-1").forEach { assertNull(it, parsePrepare(it)) }
+        assertEquals("없음", prepareText(0))
+        assertEquals("5초", prepareText(5))
+    }
+
+    @Test fun 운동_시간을_조절하면_잴_시간이_바뀐다() {
+        val plus = timed.adjust(15, t0 + 10_000)!!
+        assertEquals(55, plus.spanSec)
+        assertEquals(5, plus.measuredSec(t0 + 10_000))
+        assertEquals(20, timed.adjust(-15, t0 + 10_000)!!.shownSec(t0 + 10_000))
+        assertNull(timed.adjust(-15, t0 + 31_000))
+        // 준비 중에 잴 시간을 없애는 조절은 무시
+        val short = timed.adjust(-15, t0)!!.adjust(-15, t0)!!
+        assertEquals(10, short.spanSec)
+        assertEquals(short, short.adjust(-15, t0))
+    }
+
+    @Test fun 재던_세트는_재부팅해도_원래_끝날_시각을_지킨다() {
+        val saved = SavedTimer(timed, 7, 5_045_000)
+        assertEquals(43, saved.restore(8, 20_000, 5_002_000).leftSec(20_000))
+        val over = saved.restore(8, 20_000, 5_055_000)
+        assertTrue(over.awaitsFinish)
+        assertEquals(10_000, 20_000 - over.endAt)
+        // 완료하기 전에 한 번 더 꺼짐
+        assertEquals(12_000, 9_000 - SavedTimer(over, 8, 5_045_000).restore(9, 9_000, 5_057_000).endAt)
+        // 시계를 과거로 돌려도 준비와 잴 시간보다 길어지지 않음
+        assertEquals(45, saved.restore(8, 20_000, 1_000_000).leftSec(20_000))
+    }
+
     @Test fun 시간_문구() {
         assertEquals("01:30", clockText(90))
         assertEquals("00:05", clockText(5))

@@ -6,7 +6,7 @@ data class TimerPermissions(
     val notificationAllowed: Boolean = true,
     /** 남은 시간 알림을 띄울 수 있음 */
     val notification: Boolean = notificationAllowed,
-    /** 휴식 종료 알림을 띄울 수 있음 */
+    /** 휴식·운동 시간 종료 알림을 띄울 수 있음 */
     val endNotification: Boolean = notificationAllowed,
     /** 알림 권한을 아직 물어보지 않음 */
     val canAskNotification: Boolean = false,
