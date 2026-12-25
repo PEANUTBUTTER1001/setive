@@ -68,7 +68,7 @@ data class RoutineTurn(val routine: Routine, val last: Workout?)
 
 fun routineTurns(routines: List<Routine>, workouts: List<Workout>): List<RoutineTurn> =
     routines.map { routine -> RoutineTurn(routine, workouts.firstOrNull { it.routineId == routine.id }) }
-        .sortedBy { it.last?.startAt ?: 0 }
+        .sortedWith(compareBy(nullsFirst(workoutOrder)) { it.last })
 
 /** 운동 중에 바로 고를 종목. 자주 한 순서이고 이미 추가한 종목은 뺌 */
 fun Records.frequentExercises(exercises: Exercises, part: BodyPart?, limit: Int = 5): List<Exercise> {

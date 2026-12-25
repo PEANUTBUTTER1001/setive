@@ -1365,7 +1365,9 @@ const C=(k,t)=>`<i class="c${k}">${t}</i>`;
 function setH(e,s){const u=unit(),w=esc(wv(s))+u,r=esc(s.r);return e.type==='t'?C('t',dur(+s.t)):e.type==='b'?C('r',r+'회'):(e.type==='a'?C('w','+'+w):e.type==='s'?'보조 '+C('w',w):C('w',w))+' × '+C('r',r)}
 const mag=(e,s)=>e.type==='w'?conv(N(s.w),s.u||'kg','kg')*N(s.r):e.type==='t'?N(s.t):N(s.r);
 const has=(e,k)=>k==='w'?'was'.includes(e.type):k==='r'?e.type!=='t':e.type==='t';
-function lastPerf(exId,skip,before=Infinity){if(ENV.recFail)return null;for(const w of S.workouts){if(w.id===skip||w.startAt>=before)continue;const it=w.items.find(i=>i.exId===exId&&i.sets.some(isMain));if(it)return{sets:it.sets,at:w.endAt,w}}return null}
+/* 운동한 순서. 시작 시각이 같으면 나중에 추가한 운동이 뒤 */
+const newer=(a,b)=>b.startAt-a.startAt||(a.id<b.id?1:a.id>b.id?-1:0),isBefore=(o,w)=>newer(o,w)>0;
+function lastPerf(exId,skip,before=Infinity){if(ENV.recFail)return null;for(const w of S.workouts){if(w.id===skip||w.startAt>before)continue;const it=w.items.find(i=>i.exId===exId&&i.sets.some(isMain));if(it)return{sets:it.sets,at:w.endAt,w}}return null}
 const perfs=exId=>S.workouts.filter(w=>w.items.some(i=>i.exId===exId)).map(w=>({w,it:w.items.find(i=>i.exId===exId)}));
 /* 화면의 세트 수는 본 세트만. 드롭은 앞 본 세트에 묶고 워밍업은 빼고 셈 */
 const doneN=it=>it.sets.filter(s=>s.done&&isMain(s)).length;
@@ -1480,7 +1482,7 @@ function saveActive(goalIds,at){
   if(r)goalIds.forEach(id=>{const it=r.items.find(x=>x.exId===id),d=w.items.find(x=>x.exId===id);if(it&&d){
     const have=slotMap(d.sets),L=slots(it.sets),D=slots(d.sets),all=[...d.sets.map((s,i)=>{const c=clone(s);delete c.done;delete c.doneAt;c.id=uid();return[D[i].ord,c]}),...it.sets.map((s,i)=>[L[i].ord,s,L[i].key]).filter(x=>!have[x[2]])];
     all.sort((x,y)=>x[0][0]-y[0][0]||x[0][1]-y[0][1]||x[0][2]-y[0][2]);it.sets=fixKinds(all.map(x=>x[1]));it.targetAt=now}});
-  S.workouts.unshift(w);S.workouts.sort((x,y)=>y.startAt-x.startAt);dropActive();return w;
+  S.workouts.unshift(w);S.workouts.sort(newer);dropActive();return w;
 }
 function goalDiffs(){
   const a=S.active,r=S.routines.find(x=>x.id===a.routineId);if(!r)return[];
@@ -1609,7 +1611,7 @@ const mainsOf=(w,id)=>{const L=w.items.filter(i=>i.exId===id).flatMap(i=>i.sets)
 const exIds=w=>[...new Set(w.items.map(i=>i.exId))];
 /* 한 운동에서 이 종목의 세트가 앞선 기록을 넘은 모든 순간 */
 function prScan(id,w){
-  const e=ex(id),old=S.workouts.filter(o=>o.id!==w.id&&o.startAt<w.startAt).flatMap(o=>mainsOf(o,id));if(!old.length)return[];
+  const e=ex(id),old=S.workouts.filter(o=>isBefore(o,w)).flatMap(o=>mainsOf(o,id));if(!old.length)return[];
   return PM[e.type].flatMap(m=>{let b=old[0];old.forEach(s=>{if(tops(m,s,b))b=s});const H=[];mainsOf(w,id).forEach(s=>{if(beats(m,s,b))H.push({e,m,s});if(tops(m,s,b))b=s});return H})}
 /* 종목·지표마다 가장 높은 신기록 하나 */
 const prsOf=w=>ENV.recFail?[]:exIds(w).flatMap(id=>{const o={};prScan(id,w).forEach(h=>o[h.m]=h);return Object.values(o)});
@@ -1623,7 +1625,7 @@ function gVal(m,sets){
   let b=M[0];M.forEach(s=>{if(tops(m,s,b))b=s});return{v:m==='w'?N(wv(b)):pVal(m,b),as:m==='s'?Math.round(w(b)*10)/10:null}}
 const gTxt=(e,m,g)=>m==='w'?(e.type==='a'?'+':'')+f1(g.v)+unit():m==='vol'?g.v.toLocaleString()+unit():m==='t'?dur(g.v):g.v+'회'+(m==='s'?` (보조 ${f1(g.as)}${unit()})`:'');
 const GC={w:'w',vol:'w',r:'r',s:'r',t:'t'};
-const prevWith=(w,id)=>S.workouts.find(o=>o.id!==w.id&&o.startAt<w.startAt&&mainsOf(o,id).length);
+const prevWith=(w,id)=>S.workouts.find(o=>isBefore(o,w)&&mainsOf(o,id).length);
 /* 직전 같은 종목보다 늘어난 점. 신기록으로 이미 보여 준 지표는 빼고 최대 3개, 종목이 겹치지 않는 것부터 */
 function gains(w,prs){
   if(ENV.recFail)return[];const L=[];
@@ -1718,7 +1720,7 @@ const curRest=()=>{const n=nextSet(),it=S.active&&(S.active.items.find(i=>i.id==
 
 /* --- 홈 --- */
 const setsN=r=>r.items.reduce((n,i)=>n+mainN(i.sets),0);
-const byOld=()=>S.routines.map(r=>({r,l:ENV.recFail?null:S.workouts.find(w=>w.routineId===r.id)})).sort((a,b)=>(a.l?a.l.startAt:0)-(b.l?b.l.startAt:0));
+const byOld=()=>S.routines.map(r=>({r,l:ENV.recFail?null:S.workouts.find(w=>w.routineId===r.id)})).sort((a,b)=>a.l&&b.l?newer(b.l,a.l):!!a.l-!!b.l);
 /* 제목 줄 전체를 누르면 이동 */
 const hgo=(t,a,p,label)=>`<h2 class="h2"><button class="hgo" ${A(a,p)} aria-label="${t}, ${label}">${t}${ic('right')}</button></h2>`;
 const PRE=[30,60,90,120,180];
@@ -2179,7 +2181,7 @@ const ACT={
   recSave(){const p=top_(),d=p.d;UI.errs={};d.items.forEach(i=>{const e=ex(i.exId);i.sets.forEach(s=>{const r=setErr(e,s);if(r)UI.errs[s.id]=r;else norm(e,s)})});if(Object.keys(UI.errs).length){render();document.querySelector('.vin.bad')?.focus();return}
     if(!d.items.length){if(!p.isNew)return ACT.recDel(p.id);p.err='종목이 하나 이상 필요합니다';return render()}
     d.note=d.note.trim();const x=S.workouts.findIndex(w=>w.id===d.id);if(x<0||S.workouts[x].startAt!==d.startAt)showDay(d.startAt);
-    x<0?S.workouts.push(d):S.workouts[x]=d;S.workouts.sort((a,b)=>b.startAt-a.startAt);if(p.isNew)UI.stack.pop();else{delete p.d;delete p.o}snack(p.isNew?'운동을 추가했습니다':'기록을 수정했습니다');commit()},
+    const e0=x<0?0:S.workouts[x].endAt;if(e0&&e0!==d.endAt)S.routines.forEach(r=>r.items.forEach(i=>{if(i.targetAt===e0)i.targetAt=d.endAt}));x<0?S.workouts.push(d):S.workouts[x]=d;S.workouts.sort(newer);if(p.isNew)UI.stack.pop();else{delete p.d;delete p.o}snack(p.isNew?'운동을 추가했습니다':'기록을 수정했습니다');commit()},
   /* 지난 운동 추가와 날짜·시간 수정 */
   recNew(){const day=UI.day,[y,m,d]=day.split('-').map(Number),go=id=>{push({n:'record',d:pastWorkout(day,id),o:'',isNew:true});UI.errs={}};
     menu_(dt(new Date(y,m-1,d))+' 운동 추가',[['plus','종목 직접 고르기',()=>{go();ACT.rAdd()}],...S.routines.map(r=>['list',r.name,()=>go(r.id)])])},

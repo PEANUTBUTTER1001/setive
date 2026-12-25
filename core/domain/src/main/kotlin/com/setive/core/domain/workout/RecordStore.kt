@@ -39,7 +39,12 @@ data class Records(
     }
 }
 
-fun List<Workout>.recentFirst() = sortedByDescending { it.startAt }
+/** 운동한 순서. 시작 시각이 같으면 만든 시각이 들어 있는 번호로 정해, 나중에 추가한 운동이 뒤 */
+val workoutOrder: Comparator<Workout> = compareBy({ it.startAt }, { it.id })
+
+fun Workout.isBefore(other: Workout) = workoutOrder.compare(this, other) < 0
+
+fun List<Workout>.recentFirst() = sortedWith(workoutOrder.reversed())
 
 internal val Workout.lastDoneAt get() = items.flatMap { it.sets }.mapNotNull { it.doneAt }.maxOrNull()
 

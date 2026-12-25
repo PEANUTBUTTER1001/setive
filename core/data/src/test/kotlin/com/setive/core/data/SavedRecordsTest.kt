@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import com.setive.core.data.db.RecordFile
 import com.setive.core.data.prototype.MemoryTimer
 import com.setive.core.data.prototype.PrototypeData
+import com.setive.core.domain.Backup
 import com.setive.core.domain.Messages
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
@@ -13,6 +14,7 @@ import com.setive.core.domain.exercise.RecordType
 import com.setive.core.domain.settings.Settings
 import com.setive.core.domain.settings.TextSize
 import com.setive.core.domain.settings.ThemeChoice
+import com.setive.core.domain.timer.TimerOptions
 import com.setive.core.domain.workout.LoadProblem
 import com.setive.core.domain.workout.PlateSetup
 import com.setive.core.domain.workout.RecordEditor
@@ -20,11 +22,11 @@ import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.Records
 import com.setive.core.domain.workout.SetField
 import com.setive.core.domain.workout.SetKind
+import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.WorkoutSession
 import com.setive.core.domain.workout.dayOf
 import com.setive.core.domain.workout.pastWorkout
 import com.setive.core.domain.workout.plus
-import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.startFree
 import com.setive.core.domain.workout.totals
 import java.io.File
@@ -185,6 +187,38 @@ class SavedRecordsTest {
         // 백업 파일로 옮겨도 그대로
         val format = BackupJson(library.exercises)
         app.settle().records.workouts.take(2).forEach { assertEquals(it, format.readWorkout(format.writeWorkout(it))) }
+        app.kill()
+    }
+
+    /** 시작 시각이 같은 기록의 순서와 함께 옮긴 목표 시각은 다시 켜거나 백업을 복원해도 같음 */
+    @Test
+    fun orderOfTheSameStartAndMovedGoalsSurviveARestart() {
+        var app = App().also { it.ready() }
+        val seed = seed()
+        val done = seed.workouts.first()
+        val goals = seed.routines.first().let { r -> r.copy(items = r.items.map { it.copy(goalSetAt = done.endAt!!) }) }
+        app.store.change { seed.copy(routines = listOf(goals) + seed.routines.drop(1)) }
+        val state = app.settle()
+        clock = done.startAt + 30 * 86_400_000L
+        val day = dayOf(done.startAt).plusDays(10)
+        val added = List(3) {
+            Thread.sleep(2)
+            pastWorkout(day, seed.routines.first(), seed.workouts, state.exercises, WeightUnit.Kg, clock).also { assertTrue(runBlocking { RecordEditor(app.store, app.messages) { clock }.saveWorkout(it) }) }
+        }
+        val order = added.map { it.id }.reversed()
+        // 가운데 기록을 다시 저장해 파일 안의 위치를 바꿈
+        assertTrue(runBlocking { RecordEditor(app.store, app.messages) { clock }.saveWorkout(app.settle().records.workouts[1].copy(note = "메모")) })
+        val end = done.endAt!! - 600_000
+        assertTrue(runBlocking { RecordEditor(app.store, app.messages) { clock }.saveWorkout(done.copy(endAt = end)) })
+        app = same(app)
+        val records = app.settle().records
+        assertEquals(order, records.workouts.take(3).map { it.id })
+        assertEquals(setOf(end), records.routines.first().items.map { it.goalSetAt }.toSet())
+        // 파일 안의 순서가 뒤섞인 백업도 같은 순서로 읽음
+        val format = BackupJson(library.exercises)
+        val backup = format.read(format.write(Backup(clock, records.copy(workouts = records.workouts.reversed()), TimerOptions())))!!
+        assertEquals(records.workouts, backup.records.workouts)
+        assertEquals(setOf(end), backup.records.routines.first().items.map { it.goalSetAt }.toSet())
         app.kill()
     }
 
