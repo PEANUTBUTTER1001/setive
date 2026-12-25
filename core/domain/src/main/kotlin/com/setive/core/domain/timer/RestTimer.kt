@@ -35,6 +35,8 @@ data class RestTimer(
     val rest: RestLabel? = null,
     /** 휴식이 아니라 [rest]가 가리키는 세트의 운동 시간을 잼. [spanSec]이 잴 시간이고 그 앞에 준비 시간이 붙음 */
     val timed: Boolean = false,
+    /** 재기 시작할 때 앞에 붙인 준비 시간. 설정을 바꿔도 이미 시작한 세트는 그대로 */
+    val prepareSec: Int = 0,
 ) {
     val isLive get() = status == TimerStatus.Running || status == TimerStatus.Paused
 
@@ -74,7 +76,7 @@ data class RestTimer(
     }
 
     fun reset(): RestTimer =
-        copy(status = TimerStatus.Ready, spanSec = initialSec, leftMs = initialSec * 1000L, rest = null, timed = false)
+        copy(status = TimerStatus.Ready, spanSec = initialSec, leftMs = initialSec * 1000L, rest = null, timed = false, prepareSec = 0)
 
     fun over(): RestTimer = copy(status = TimerStatus.Over, leftMs = 0)
 
@@ -83,14 +85,17 @@ data class RestTimer(
         const val DEFAULT_SEC = 90
         const val STEP_SEC = 15
 
-        /** 시작을 누른 뒤 자세를 잡는 시간 */
+        /** 시작을 누른 뒤 자세를 잡는 시간의 기본값과 가장 긴 값. 0이면 바로 잼 */
         const val PREPARE_SEC = 5
+        const val MAX_PREPARE_SEC = 60
         val PRESETS = listOf(30, 60, 90, 120, 180)
 
-        fun start(id: Long, sec: Int, now: Long, rest: RestLabel? = null, timed: Boolean = false): RestTimer {
-            require(sec in 1..MAX_START_SEC)
-            val left = (if (timed) sec + PREPARE_SEC else sec) * 1000L
-            return RestTimer(id, sec, sec, TimerStatus.Running, now + left, left, rest = rest, timed = timed)
+        fun start(
+            id: Long, sec: Int, now: Long, rest: RestLabel? = null, timed: Boolean = false, prepareSec: Int = if (timed) PREPARE_SEC else 0,
+        ): RestTimer {
+            require(sec in 1..MAX_START_SEC && prepareSec in 0..MAX_PREPARE_SEC)
+            val left = (sec + prepareSec) * 1000L
+            return RestTimer(id, sec, sec, TimerStatus.Running, now + left, left, rest = rest, timed = timed, prepareSec = prepareSec)
         }
 
         private fun ceilSec(ms: Long): Int = ((ms + 999) / 1000).toInt()
@@ -115,7 +120,7 @@ data class SavedTimer(val timer: RestTimer, val bootCount: Int, val wallEndAt: L
  */
 fun SavedTimer.restore(bootCount: Int, now: Long, wallNow: Long): RestTimer {
     if (timer.status != TimerStatus.Running && !timer.awaitsFinish || this.bootCount == bootCount) return timer
-    val longest = (if (timer.timed) timer.spanSec + RestTimer.PREPARE_SEC else timer.spanSec) * 1000L
+    val longest = (timer.spanSec + timer.prepareSec) * 1000L
     val left = (wallEndAt - wallNow).coerceAtMost(longest)
     val restored = timer.copy(endAt = now + left, leftMs = left)
     return if (left <= 0) restored.over() else restored

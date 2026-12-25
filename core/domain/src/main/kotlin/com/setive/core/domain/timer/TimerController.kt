@@ -13,7 +13,7 @@ interface TimerController {
     /** [agoMs]만큼 전에 시작한 것으로 함. [sec]보다 짧아야 함 */
     fun start(sec: Int, rest: RestLabel? = null, agoMs: Long = 0)
 
-    /** 세트의 운동 시간을 잼. 준비 시간이 지난 뒤부터 [sec]초 */
+    /** 세트의 운동 시간을 잼. 설정한 준비 시간이 지난 뒤부터 [sec]초 */
     fun startTimed(sec: Int, set: RestLabel)
     fun pause()
     fun resume()
@@ -54,4 +54,6 @@ data class TimerOptions(
     /** 휴식이나 운동 시간이 끝나면 소리와 진동으로 알림. 앱이 꺼진 채 알람이 울려도 바로 읽도록 타이머와 함께 저장 */
     val sound: Boolean = true,
     val vibration: Boolean = true,
+    /** 운동 시간을 재기 전에 자세를 잡는 시간 */
+    val prepareSec: Int = RestTimer.PREPARE_SEC,
 )

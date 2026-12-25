@@ -147,19 +147,20 @@ private fun ActiveTimer(
     val now = rememberNow(timer, controller::now)
     val paused = timer.status == TimerStatus.Paused
     val over = timer.status == TimerStatus.Over
+    val preparing = timer.isPreparing(now)
     val tiny = LocalFit.current == Fit.Tiny
 
     Face(
         label = if (over) timer.endedText else if (paused) "멈춤" else if (timer.timed) timer.phaseName(now) else timer.rest?.title ?: "휴식 중",
         time = clockText(timer.shownSec(now)),
-        background = if (paused || over) colors.surface else if (timer.timed) colors.cta else colors.rest,
-        content = if (paused || over) colors.ink else if (timer.timed) colors.onCta else colors.onRest,
+        background = if (paused || over) colors.surface else if (preparing) colors.prepare else if (timer.timed) colors.cta else colors.rest,
+        content = if (paused || over) colors.ink else if (preparing) colors.onPrepare else if (timer.timed) colors.onCta else colors.onRest,
         icon = if (over) SetiveIcon.Check else if (paused) SetiveIcon.Pause else null,
     ) {
         TimerBlocks(
             timerBlocks(timer.spanSec, timer.leftMs(now)),
-            on = if (paused || over) colors.control else if (timer.timed) colors.onCta else colors.onRest,
-            off = if (paused || over) colors.line else if (timer.timed) colors.ctaOff else colors.restOff,
+            on = if (paused || over) colors.control else if (preparing) colors.onPrepare else if (timer.timed) colors.onCta else colors.onRest,
+            off = if (paused || over) colors.line else if (preparing) colors.prepareOff else if (timer.timed) colors.ctaOff else colors.restOff,
             modifier = Modifier.padding(top = 1.rem).fillMaxWidth().height(2.5.rem),
         )
     }

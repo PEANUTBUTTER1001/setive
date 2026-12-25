@@ -43,7 +43,7 @@ class TimerEngine @Inject constructor(
 
     override fun start(sec: Int, rest: RestLabel?, agoMs: Long) = begin { id -> RestTimer.start(id, sec, now() - agoMs, rest) }
 
-    override fun startTimed(sec: Int, set: RestLabel) = begin { id -> RestTimer.start(id, sec, now(), set, timed = true) }
+    override fun startTimed(sec: Int, set: RestLabel) = begin { id -> RestTimer.start(id, sec, now(), set, timed = true, prepareSec = options.value.prepareSec) }
 
     private fun begin(create: (Long) -> RestTimer) {
         clearEnded()

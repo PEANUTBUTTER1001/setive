@@ -35,7 +35,7 @@ fun SmallWindow(timer: RestTimer?, clock: () -> Long) {
     val now = rememberNow(timer, clock)
     val running = timer.status == TimerStatus.Running
     val ink = if (running && !timer.timed) colors.onRest else Color.White
-    val back = if (!running) Color(0xFF20262C) else if (timer.timed) Color(0xFF2350E8) else colors.rest
+    val back = if (!running) Color(0xFF20262C) else if (timer.isPreparing(now)) colors.prepare else if (timer.timed) Color(0xFF2350E8) else colors.rest
     BoxWithConstraints(Modifier.fillMaxSize().background(back)) {
         val scale = constraints.maxWidth / 200f
         CompositionLocalProvider(LocalDensity provides Density(scale, 1f)) {

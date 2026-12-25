@@ -101,7 +101,7 @@ fun MiniDock(controller: TimerController, onOpenTimer: () -> Unit) {
     if (now.status == TimerStatus.Over && !now.timed) return OverDock(now, controller)
     val paused = now.status == TimerStatus.Paused
     val clock = rememberNow(now, controller::now)
-    DockFrame(paused, now.timed) {
+    DockFrame(paused, now.timed, now.isPreparing(clock)) {
         val look = LocalDock.current
         val tiny = LocalFit.current == Fit.Tiny
         val time = @Composable { m: Modifier -> DockTime(clockText(now.shownSec(clock)), 1.625, onOpenTimer, m) }
@@ -147,13 +147,15 @@ private fun LiveDock(timer: RestTimer, viewModel: WorkoutViewModel, onOpenTimer:
     val clock = rememberNow(timer, controller::now)
     val fit = LocalFit.current
     val tiny = fit == Fit.Tiny
-    DockFrame(paused, timer.timed) {
+    val preparing = timer.isPreparing(clock)
+    DockFrame(paused, timer.timed, preparing) {
         val look = LocalDock.current
         val text = textStyle(if (tiny) 0.75 else 0.875, 600, 1.3)
         val time = @Composable { m: Modifier -> DockTime(clockText(timer.shownSec(clock)), if (tiny) 2.25 else 3.0, onOpenTimer, m) }
         val label = @Composable { m: Modifier ->
             Column(m) {
-                timer.phase(clock)?.let { Txt(it, text.merge(textStyle(if (tiny) 0.75 else 0.875, 700, 1.3)), color = look.ink) }
+                // 처음 쓰는 사람도 아직 재기 전임을 알도록 준비는 크게 씀
+                timer.phase(clock)?.let { Txt(it, if (preparing && !paused) textStyle(1.25, 800, 1.3) else text.merge(textStyle(if (tiny) 0.75 else 0.875, 700, 1.3)), color = look.ink) }
                 Txt(timer.name, text, color = look.ink)
             }
         }
@@ -244,15 +246,16 @@ private class DockLook(val ink: Color, val on: Color, val off: Color, val button
 private val LocalDock = compositionLocalOf<DockLook> { error("휴식 조작 안에서만 씀") }
 
 @Composable
-private fun DockFrame(paused: Boolean, timed: Boolean, content: @Composable () -> Unit) {
+private fun DockFrame(paused: Boolean, timed: Boolean, preparing: Boolean, content: @Composable () -> Unit) {
     val colors = LocalColors.current
     val look = when {
         paused -> DockLook(colors.ink, colors.control, colors.line, colors.cta, colors.onCta)
+        preparing -> DockLook(colors.onPrepare, colors.onPrepare, colors.prepareOff, colors.onPrepare, colors.prepare)
         timed -> DockLook(colors.onCta, colors.onCta, colors.ctaOff, colors.onCta, colors.cta)
         else -> DockLook(colors.onRest, colors.onRest, colors.restOff, colors.onRest, colors.rest)
     }
-    Column(Modifier.fillMaxWidth().background(if (paused) colors.surface else if (timed) colors.cta else colors.rest)) {
-        if (paused) Spacer(Modifier.fillMaxWidth().height(3.fixed).background(if (timed) colors.cta else colors.restDim))
+    Column(Modifier.fillMaxWidth().background(if (paused) colors.surface else if (preparing) colors.prepare else if (timed) colors.cta else colors.rest)) {
+        if (paused) Spacer(Modifier.fillMaxWidth().height(3.fixed).background(if (preparing) colors.prepare else if (timed) colors.cta else colors.restDim))
         CompositionLocalProvider(LocalDock provides look, content = content)
     }
 }

@@ -62,6 +62,7 @@ import com.setive.core.domain.settings.ThemeChoice
 import com.setive.core.domain.timer.TimerController
 import com.setive.core.domain.timer.TimerPermissions
 import com.setive.core.domain.timer.durationText
+import com.setive.core.domain.timer.prepareText
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.RecordStore
 import com.setive.core.domain.workout.WeightUnit
@@ -159,6 +160,16 @@ fun SettingsScreen(
                             RestTimeSheet("기본 휴식", settings.restSec, close, null) { sec ->
                                 close()
                                 if (sec != null) onDefaultRest(sec)
+                            }
+                        }
+                    }
+                },
+                {
+                    LinkSetting("준비 시간", prepareText(options.prepareSec)) {
+                        sheets.show { close ->
+                            PrepareTimeSheet(options.prepareSec, close) { sec ->
+                                close()
+                                timer.updateOptions { it.copy(prepareSec = sec) }
                             }
                         }
                     }

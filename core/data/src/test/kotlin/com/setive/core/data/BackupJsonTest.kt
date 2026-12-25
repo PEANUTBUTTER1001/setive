@@ -76,6 +76,20 @@ class BackupJsonTest {
         first.records.workouts.forEach { assertEquals(it, format.readWorkout(format.writeWorkout(it))) }
     }
 
+    /** 준비 시간이 없던 백업과 잘못된 값은 기본값 */
+    @Test
+    fun prepareTimeIsRestored() {
+        fun prepare(value: Any?): Int {
+            val file = JSONObject(format.write(Backup(1, Records(), TimerOptions(prepareSec = 12))))
+            val settings = file.getJSONObject("data").getJSONObject("settings")
+            assertEquals(12, settings.getInt("prep"))
+            settings.put("prep", value)
+            return format.read(file.toString())!!.alerts.prepareSec
+        }
+        assertEquals(listOf(0, 12, 60), listOf(0, 12, 60).map(::prepare))
+        assertEquals(listOf(5, 5, 5, 5), listOf(null, 61, -1, "길게").map(::prepare))
+    }
+
     /** 한 곳만 잘못돼도 전체를 거부 */
     @Test
     fun damagedOrForeignFilesAreRejected() {

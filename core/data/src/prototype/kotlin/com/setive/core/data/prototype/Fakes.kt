@@ -66,7 +66,7 @@ class MemoryTimer(private val clock: () -> Long) : TimerController {
     }
 
     override fun startTimed(sec: Int, set: RestLabel) {
-        timer.value = RestTimer.start(++last, sec, now(), set, timed = true)
+        timer.value = RestTimer.start(++last, sec, now(), set, timed = true, prepareSec = options.value.prepareSec)
     }
 
     /** 시각이 지났으면 끝냄 */

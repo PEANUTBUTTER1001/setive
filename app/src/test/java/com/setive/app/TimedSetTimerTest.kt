@@ -91,6 +91,31 @@ class TimedSetTimerTest {
         assertEquals(listOf("재개", "+15초"), ongoing()!!.actions.map { it.title.toString() })
     }
 
+    @Test
+    fun preparationFollowsTheSetting() {
+        val item = store.ready!!.records.active!!.items[0].id
+        engine.updateOptions { it.copy(prepareSec = 0) }
+        // 이미 시작한 세트는 그대로
+        assertEquals("준비 · 플랭크 1세트", ongoing()!!.title)
+        engine.end()
+        pass(1)
+        session.startTimed(item, "s0")
+        assertEquals("플랭크 1세트", ongoing()!!.title)
+        pass(40.5)
+        assertEquals("40" to true, sets[0].seconds to sets[0].done)
+        engine.updateOptions { it.copy(prepareSec = 12) }
+        // 앱을 다시 켜도 남음
+        scopes.forEach { it.cancel() }
+        launchApp()
+        session.startTimed(item, "s1")
+        pass(11)
+        assertEquals("준비 · 플랭크 2세트", ongoing()!!.title)
+        pass(1.2)
+        assertEquals("플랭크 2세트", ongoing()!!.title)
+        pass(40)
+        assertTrue(sets[1].done)
+    }
+
     /** 다른 앱을 보고 있을 때 */
     @Test
     fun endIsNotifiedAndRestBegins() {

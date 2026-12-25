@@ -57,6 +57,7 @@ import com.setive.feature.settings.BackupSheet
 import com.setive.feature.settings.BackupSheets
 import com.setive.feature.settings.BackupViewModel
 import com.setive.feature.settings.Document
+import com.setive.feature.settings.PrepareTimeSheet
 import com.setive.feature.workout.PhoneActions
 import com.setive.core.domain.timer.TimerPermissions
 import com.setive.feature.workout.WorkoutSheets
@@ -153,6 +154,8 @@ class PrototypeScene(private val name: String) {
         backups.sheet.value = backupSheet()
     }
 
+    private val prepareSec = timer.options.value.prepareSec
+
     /** 커서와 굵은 테두리 없이 견주려고 입력을 마침 */
     var clearFocus: () -> Unit = {}
         private set
@@ -216,6 +219,7 @@ class PrototypeScene(private val name: String) {
                 RestTimeSheet("${ready.exercises[id].name} 기본 휴식", sec, {}, "공통 기본값 쓰기 (${durationText(rest)})") {}
             }
             "sheet-default-rest" -> RestTimeSheet("기본 휴식", rest, {}, null) {}
+            "sheet-prepare", "sheet-prepare-error" -> PrepareTimeSheet(prepareSec, {}) {}
             "sheet-leave" -> LeaveSheet({}, {})
             "sheet-record" -> RecordMenuSheet(record(ready), {}, {}, {}, {})
             "sheet-record-delete" -> RecordDeleteSheet(record(ready), ready, editor, {}, {})
