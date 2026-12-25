@@ -10,6 +10,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
@@ -73,6 +78,7 @@ abstract class ScreenTest(private val scene: String, private val case: Case, pri
         side = 0.dp
         compose.waitForIdle()
         compose.settle()
+        assertEquals("$scene $case 이름 없는 버튼·입력칸", emptyList<String>(), compose.unnamed())
         val problems = ScreenComparison.compare(compose, scene, case.theme, case.width, case.font)
         val known = known(case)
         if (known.isNotEmpty()) {
@@ -82,6 +88,14 @@ abstract class ScreenTest(private val scene: String, private val case: Case, pri
         }
         assertTrue("$scene $case\n" + problems.joinToString("\n"), problems.isEmpty())
     }
+
+    /** 화면 낭독이 읽을 이름이 없는 버튼과 입력칸의 위치. 입력한 값은 이름으로 치지 않음 */
+    private fun ComposeTestRule.unnamed() = onAllNodes(hasClickAction() or hasSetTextAction()).fetchSemanticsNodes().filter { node ->
+        val config = node.config
+        val name = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty() +
+            if (SemanticsActions.SetText in config) emptyList() else config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
+        name.all { it.isBlank() }
+    }.map { it.boundsInRoot.toString() }
 
     companion object {
         fun cases() = listOf("light", "dark").flatMap { theme ->
