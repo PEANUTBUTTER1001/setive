@@ -6,6 +6,7 @@ import com.setive.core.data.BackupJson
 import com.setive.core.data.SavedRecords
 import com.setive.core.data.builtInLibrary
 import com.setive.core.data.db.RecordFile
+import com.setive.core.data.prototype.MemoryAutoBackup
 import com.setive.core.data.prototype.MemoryRecords
 import com.setive.core.data.prototype.MemoryTimer
 import com.setive.core.data.prototype.PrototypeData
@@ -72,7 +73,8 @@ class BackupTest {
     private val timer = MemoryTimer(clock::millis)
     private val messages = Messages()
     private val format = BackupJson(library.exercises)
-    private val backups = BackupViewModel(context, store, timer, format, messages, clock)
+    private val auto = MemoryAutoBackup()
+    private val backups = BackupViewModel(context, store, timer, format, messages, clock, auto)
 
     private val records get() = (store.state.value as RecordState.Ready).records
 
@@ -155,6 +157,20 @@ class BackupTest {
         assertEquals(listOf(false, true, false), timer.options.value.let { listOf(it.sound, it.vibration, it.autoWindow) })
     }
 
+    /** 복원하면 자동 백업을 그대로 두고, 모두 지우면 끔 */
+    @Test
+    fun autoBackupStaysOnAfterRestoringAndTurnsOffAfterWiping() {
+        fill()
+        auto.turnOn("Setive")
+        open(save().toByteArray())
+        backups.restore((backups.sheet.value as BackupSheet.Restore).backup)
+        message("백업에서 복원했습니다")
+        assertEquals("Setive", auto.state.value.folder)
+        wipe()
+        assertFalse(auto.state.value.isOn)
+        assertTrue(auto.forgotten)
+    }
+
     @Test
     fun runningWorkoutIsLeftOutOfTheBackupAndGoneAfterRestoring() {
         val all = fill()
@@ -188,7 +204,7 @@ class BackupTest {
         val closed = MemoryRecords(Records(), library, LoadProblem.Unavailable)
         val out = ByteArrayOutputStream()
         files.registerOutputStream(place, out)
-        BackupViewModel(context, closed, timer, format, messages, clock).save(place)
+        BackupViewModel(context, closed, timer, format, messages, clock, auto).save(place)
         message("기록을 불러온 뒤에 저장할 수 있습니다")
         assertEquals(0, out.size())
         assertNull((closed.state.value as RecordState.Ready).records.lastBackupAt)

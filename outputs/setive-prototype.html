@@ -955,7 +955,7 @@ const DAY=864e5;
 let _id=0;const uid=()=>'x'+Date.now().toString(36)+(_id++).toString(36);
 const exByName=n=>CATALOG.find(e=>e.name===n).id;
 function seed(kind){
-  const base={exercises:[],exRest:{},routines:[],workouts:[],active:null,timer:null,ended:null,lastBackup:null,
+  const base={exercises:[],exRest:{},routines:[],workouts:[],active:null,timer:null,ended:null,lastBackup:null,auto:null,
     settings:{unit:'kg',rest:90,auto:true,pip:false,pipHint:false,sound:true,vib:true,theme:'sys',text:0,pr:true,plate:plateSet()}};
   if(kind==='empty')return base;
   const now=Date.now();
@@ -1320,7 +1320,7 @@ function norm1(p){const m=Math.max(...Object.entries(p).filter(([k])=>MF[k]||MB[
 /* ===== B. 상태 모델 (Compose: ViewModel StateFlow) =====
    S 저장되는 앱 데이터 / UI 화면 상태 / ENV 기기 환경(시연 도구가 바꿈) */
 const KEY='setive-proto-v2';
-let S,UI,ENV={notif:'on',chip:true,pip:true,alarm:true,recFail:false,saveFail:false,vpip:true,chGo:true,chEnd:true,ring:'sound',pipbar:false,theme:'light',fs:1,w:412};
+let S,UI,ENV={notif:'on',chip:true,pip:true,alarm:true,dir:true,recFail:false,saveFail:false,vpip:true,chGo:true,chEnd:true,ring:'sound',pipbar:false,theme:'light',fs:1,w:412};
 const uiInit=()=>({where:'app',prev:'app',locked:false,tab:'home',stack:[],sheet:null,snack:null,pip:null,pipMenu:false,pipPos:null,shade:false,hud:null,
   openItem:null,errs:{},month:null,day:null,recView:'cal',sp:'week',so:0,sm:'sets',spart:null,qp:'',lic:null,q:'',part:'',eq:'',solo:null,loading:false,saveErr:false,off:{},chat:[['운동 중이야?'],['응 벤치 하는 중',1],['끝나면 밥 먹자. 7시 반 어때?']],vid:{play:true,full:false}});
 const clone=o=>JSON.parse(JSON.stringify(o));
@@ -1505,6 +1505,7 @@ function goto_(w){
   if(w!=='recents'||from!=='recents')UI.prev=from;
   UI.where=w;UI.locked=false;
   if(w==='app'){if(UI.pip==='timer')UI.pip=null;UI.pipMenu=false;S.ended=null}
+  if(from==='app'&&w!=='app')autoSave();
   if(from==='app'&&w!=='app'&&S.settings.pip&&live()&&S.timer.st==='run'&&!S.timer.pipOff)showPip();
   if(from==='video'&&w!=='video'&&UI.vid.play&&ENV.vpip){if(UI.pip==='timer')S.timer.pipOff=true;UI.pip='video';UI.pipMenu=false;UI.vid.full=false}
   else if(from==='video'&&w!=='video'){UI.vid.play=false;UI.vid.full=false}
@@ -1529,6 +1530,14 @@ function exportBackup(){
   a.download=`Setive-백업-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2e3);
   S.lastBackup=Date.now();snack('백업 파일을 저장했습니다');commit();
 }
+/* 자동 백업: 고른 폴더에 하루 1개. 바뀐 내용이 있을 때만 */
+function autoSave(){
+  const a=S.auto;if(!a||!(S.workouts.length||S.routines.length||S.exercises.length))return;
+  const key=JSON.stringify([S.exercises,S.exRest,S.routines,S.workouts,S.settings]);if(key===autoKey&&!a.failed)return;
+  a.failed=!ENV.dir;if(ENV.dir){autoKey=key;S.lastBackup=Date.now()}
+}
+let autoKey='';
+function pickDir(){UI.sheet={k:'confirm',sys:true,title:'Setive에서 사용할 폴더를 선택하시겠습니까?',body:'',acts:[['문서 › Setive','p',()=>{S.auto={dir:'Setive',failed:false};autoKey='';autoSave();commit()}],['취소','s']]};render()}
 function readBackup(txt){
   let o;try{o=JSON.parse(txt);const d=o.data,num=v=>typeof v==='number'&&isFinite(v);if(o.app!=='Setive'||o.version!==1)throw 0;
     if(![d.exercises,d.routines,d.workouts].every(Array.isArray)||!['kg','lb'].includes(d.settings.unit)||!num(d.settings.rest))throw 0;
@@ -1540,7 +1549,7 @@ function readBackup(txt){
     [...d.routines,...d.workouts].forEach(x=>x.items.forEach(i=>{i.sets.forEach(s=>{if(s.k!=='u'&&s.k!=='d')delete s.k});fixKinds(i.sets)}));
   }catch(e){return confirm_('백업 파일을 읽을 수 없습니다','손상됐거나 Setive 백업 파일이 아닙니다.\n지금 기록은 그대로 있습니다.',[['다른 파일 고르기','p',()=>document.getElementById('file').click()],['닫기','t']])}
   const d=o.data;confirm_('이 백업으로 바꾸시겠습니까?',`${dt(o.exportedAt)} 백업 · 운동 ${d.workouts.length}회, 루틴 ${d.routines.length}개, 내 종목 ${d.exercises.length}개\n지금 있는 운동 ${S.workouts.length}회와 루틴 ${S.routines.length}개는 사라집니다.${S.active?'\n진행 중인 운동도 함께 사라집니다.':''}`,[
-    ['백업으로 바꾸기','d',()=>{const old=clone(S);S={...seed('empty'),...clone(d),settings:mergeSet(d.settings),exRest:d.exRest||{},lastBackup:S.lastBackup};killTimer();UI.stack=[];if(!persist()){S=old;UI.saveErr=false;return confirm_('복원하지 못했습니다','저장 공간이 부족합니다.\n지금 기록은 그대로 있습니다.',[['확인','p']])}snack('백업에서 복원했습니다');commit()}],['취소','s']]);
+    ['백업으로 바꾸기','d',()=>{const old=clone(S);S={...seed('empty'),...clone(d),settings:mergeSet(d.settings),exRest:d.exRest||{},lastBackup:S.lastBackup,auto:S.auto};killTimer();UI.stack=[];if(!persist()){S=old;UI.saveErr=false;return confirm_('복원하지 못했습니다','저장 공간이 부족합니다.\n지금 기록은 그대로 있습니다.',[['확인','p']])}snack('백업에서 복원했습니다');commit()}],['취소','s']]);
 }
 
 /* ===== C-2. 세트 종류 (Compose: 순수 Kotlin 함수). k 없음 = 본 세트, 'u' = 워밍업, 'd' = 드롭 ===== */
@@ -1817,13 +1826,14 @@ const sdoc=(t,k)=>`<li><button class="srow" ${A('doc',k)}><span class="srx"><b>$
 const ssec=(id,t,rows)=>`<section class="ssec" id="set-${id}"><h2>${t}</h2><ul class="scard">${rows}</ul></section>`;
 const okst=t=>`<span class="okst">${ic('check')}${t}</span>`;
 const perm=(t,on,why,a,l)=>on?srow(t,'',okst('허용됨')):srow(t,why,'',btn(l,a,undefined,'s w'));
+const autoRow=()=>{const a=S.auto,s=sw(!!a,'자동 백업','auto');return a&&a.failed?srow('자동 백업','자동 백업을 저장하지 못했습니다.',s,btn('폴더 다시 선택','autoDir',undefined,'s w')):srow('자동 백업',a?`운동을 끝내면 ‘${esc(a.dir)}’ 폴더에 저장합니다.`:'운동을 끝내면 고른 폴더에 저장합니다.',s)};
 function vSettings(){
   const s=S.settings,n=[S.workouts.length,S.routines.length,S.exercises.length],any=n.some(Boolean)||!!S.active;
   const sb=(l,a,c='s',x='')=>btn(l,a,undefined,c+' sm',x),tog=(t,sub,k)=>srow(t,sub,sw(s[k],t,'set',k));
   const nOn=ENV.notif==='on',nWhy=!nOn?'다른 앱에서 남은 시간을 볼 수 없습니다.':!ENV.chGo?'남은 시간 알림이 꺼져 있습니다.':!ENV.chEnd?'휴식 종료 알림이 꺼져 있습니다.':'';
   return`<header class="bar top"><h1>설정</h1></header><div class="scroll set0" data-sk="settings">
   ${ssec('view','화면',srow('테마','',seg('테마',s.theme,[['sys','시스템'],['light','라이트',ic('sun','sun')],['dark','다크',ic('moon','moon')]],'theme'))+srow('글씨 크기','',seg('글씨 크기',String(s.text),[['0','기본'],['1','크게'],['2','아주 크게']],'text')))}
-  ${ssec('data','백업',srow('백업 파일',S.lastBackup?'마지막 백업 '+dt(S.lastBackup):'기록은 이 휴대폰에만 있습니다.',sb('저장','export'))+srow('백업에서 복원','지금 기록을 백업 내용으로 바꿉니다.',sb('복원','import')))}
+  ${ssec('data','백업',srow('백업 파일',S.lastBackup?'마지막 백업 '+dt(S.lastBackup):'기록은 이 휴대폰에만 있습니다.',sb('저장','export'))+autoRow()+srow('백업에서 복원','지금 기록을 백업 내용으로 바꿉니다.',sb('복원','import')))}
   ${ssec('train','운동',srow('중량 단위','',seg('중량 단위',s.unit,[['kg','kg'],['lb','lb']],'unit'))+sgo('기본 휴식',dur(s.rest),'defRest')+sgo('봉과 원판','봉 '+f1(s.plate[s.unit].bar)+s.unit,'plates')+tog('신기록 안내',s.pr?'세트를 완료할 때 화면에 알립니다.':'운동을 끝낸 뒤 요약에서 확인합니다.','pr')+tog('자동 휴식',s.auto?'세트를 완료하면 휴식을 시작합니다.':'휴식은 직접 시작합니다.','auto'))}
   ${ssec('noti','알림',perm('알림',nOn&&!nWhy,nWhy,'notifOn',ENV.notif==='ask'?'허용':'설정에서 허용')+perm('정시 알림',ENV.alarm,'화면이 꺼지면 종료 알림이 늦을 수 있습니다.','sysset','설정에서 허용')+sgo('휴대폰 알림 설정','','sysset')+tog('소리','','sound')+tog('진동','','vib')+(ENV.pip?tog('작은 창',s.pip?'다른 앱 위에 남은 시간을 띄웁니다.':'다른 앱에서는 알림으로 확인합니다.','pip'):srow('작은 창','이 휴대폰에서는 쓸 수 없습니다.',sw(false,'작은 창','set','pip').replace('<button','<button disabled'))))}
   ${ssec('clean','정리',srow('모든 기록',any?`운동 ${n[0]}회 · 루틴 ${n[1]}개 · 내 종목 ${n[2]}개`:'지울 기록이 없습니다.',sb('삭제','wipe','do',any?'':'disabled')))}
@@ -1836,13 +1846,14 @@ const DOCS={
     ['세트 기록','중량과 횟수를 확인하고 오른쪽 체크를 누릅니다.','세트는 1세트부터 차례로 완료합니다.','지난 기록이 있으면 값이 미리 채워집니다.','세트 번호를 누르면 워밍업이나 드롭 세트로 바꾸고 복사하거나 삭제할 수 있습니다.','바벨과 스미스 종목은 원판을 누르면 한쪽에 끼울 원판을 계산합니다.'],
     ['휴식 타이머','세트를 완료하면 자동으로 시작합니다.','휴식 중에 15초씩 줄이거나 늘릴 수 있습니다.','다른 앱에서는 알림이나 작은 창으로 확인합니다.'],
     ['루틴','자주 하는 종목과 목표를 묶어 한 번에 시작합니다.','운동을 끝낸 뒤 그대로 루틴으로 저장할 수 있습니다.'],
-    ['기록과 통계','날짜별 기록은 캘린더에, 기간과 부위별 합계는 통계에 있습니다.','워밍업은 세트 수와 볼륨에 넣지 않고, 드롭 세트는 앞 세트와 묶어 1세트로 셉니다.','종목을 누르면 최고 중량과 볼륨의 변화를 그래프로 볼 수 있습니다.']]],
+    ['기록과 통계','날짜별 기록은 캘린더에, 기간과 부위별 합계는 통계에 있습니다.','워밍업은 세트 수와 볼륨에 넣지 않고, 드롭 세트는 앞 세트와 묶어 1세트로 셉니다.','종목을 누르면 최고 중량과 볼륨의 변화를 그래프로 볼 수 있습니다.'],
+    ['백업','설정에서 자동 백업을 켜면 운동을 끝낼 때와 앱을 벗어날 때 고른 폴더에 저장합니다.','폴더는 문서 안에 새로 만들어 고르는 것이 좋습니다. 다운로드 폴더는 고를 수 없는 휴대폰이 있습니다.','자동 백업 파일은 하루에 하나씩, 최근 7개까지 보관합니다.','휴대폰을 바꾸면 백업에서 복원을 눌러 저장한 파일을 고릅니다.']]],
   privacy:['개인정보 처리방침',[
     ['한눈에 보기','회원가입이 없습니다.','기록은 이 휴대폰에만 저장합니다.','기록을 외부로 보내지 않습니다.'],
     ['보관 정보','운동 기록과 메모','루틴과 직접 만든 종목','앱 설정'],
-    ['연결하는 곳','연결하는 외부 서비스가 없습니다.','백업 파일은 직접 고른 곳에만 저장합니다. 파일에는 운동 기록과 메모가 들어 있습니다.'],
+    ['연결하는 곳','연결하는 외부 서비스가 없습니다.','백업 파일은 직접 고른 곳에만 저장합니다. 파일에는 운동 기록과 메모가 들어 있습니다.','자동 백업은 기본으로 꺼져 있습니다. 켜면 고른 폴더에 자동으로 저장합니다.'],
     ['사용하는 권한','알림: 남은 휴식 시간과 종료를 알립니다.','진동: 휴식 종료를 알립니다.','알람 및 리마인더: 화면이 꺼져 있어도 제시간에 알립니다.','허용하지 않아도 기록과 앱 안의 타이머는 쓸 수 있습니다.'],
-    ['정보 지우기','설정의 정리에서 모든 기록을 삭제합니다.','앱을 삭제하면 휴대폰에 저장한 정보도 삭제됩니다.','따로 저장한 백업 파일은 직접 삭제해야 합니다.']],1],
+    ['정보 지우기','설정의 정리에서 모든 기록을 삭제합니다.','앱을 삭제하면 휴대폰에 저장한 정보도 삭제됩니다.','따로 저장한 백업 파일은 자동 백업 파일을 포함해 직접 삭제해야 합니다.']],1],
   license:['오픈소스 라이선스',null],
   terms:['이용 안내',[
     ['휴식 시간','기본 휴식 시간은 운동 처방이 아닙니다.','몸 상태에 맞게 바꿀 수 있습니다.'],
@@ -2091,7 +2102,7 @@ const ACT={
   note(id){const o=id?actItem(id):S.active;UI.sheet={k:'note',title:id?ex(o.exId).name+' 메모':'운동 메모',v:o.note,cb:v=>{o.note=v}};render()},
   addEx(){newPick('workout',ids=>{ids.forEach(id=>S.active.items.push({id:uid(),exId:id,rest:null,note:'',...prefill(id)}));const n=S.active.items[S.active.items.length-ids.length];if(!nextSet()||nextSet().it.id===n.id||S.active.items.length===ids.length)UI.openItem=n.id})},
   finish,goal(id){UI.sheet.on[id]=!UI.sheet.on[id];render()},
-  sFinish(){const w=saveActive(Object.keys(UI.sheet.on).filter(k=>UI.sheet.on[k]));UI.sheet=null;if(UI.snack&&UI.snack.icon)UI.snack=null;UI.stack=[{n:'record',id:w.id,fresh:true}];UI.day=dk(w.startAt);UI.month=null;scr.record=0;commit()},
+  sFinish(){const w=saveActive(Object.keys(UI.sheet.on).filter(k=>UI.sheet.on[k]));autoSave();UI.sheet=null;if(UI.snack&&UI.snack.icon)UI.snack=null;UI.stack=[{n:'record',id:w.id,fresh:true}];UI.day=dk(w.startAt);UI.month=null;scr.record=0;commit()},
   /* 시트 */
   sAct(i){const f=UI.sheet.acts[i][2];UI.sheet=null;f?f():0;render()},sItem(i){const f=UI.sheet.items[i][2];UI.sheet=null;f();render()},sClose(){UI.sheet=null;render()},
   sPick(p){UI.sheet.cur=+p;UI.sheet.err=false;render()},
@@ -2139,6 +2150,7 @@ const ACT={
   /* 설정 */
   unit(u){S.settings.unit=u;commit()},defRest(){menuRest('기본 휴식',S.settings.rest,null,v=>{S.settings.rest=v;UI.solo=null})},
   set(k){S.settings[k]=!S.settings[k];if(k==='pip')S.settings.pipHint=true;if(k==='sound'&&S.settings.sound)beep();commit()},
+  auto(){S.auto?(S.auto=null,commit()):pickDir()},autoDir(){pickDir()},
   export:exportBackup,import(){document.getElementById('file').click()},
   wipe(){confirm_('모든 기록을 삭제하시겠습니까?',`운동 ${S.workouts.length}회, 루틴 ${S.routines.length}개, 내가 만든 종목 ${S.exercises.length}개와 설정을 삭제합니다.\n백업 파일이 없으면 되돌릴 수 없습니다.`,[['백업 저장','s',exportBackup],['모두 삭제','d',()=>{killTimer();S=seed('empty');UI.stack=[];UI.tab='home';snack('모든 기록을 삭제했습니다');commit()}],['취소','t']])},
   undo(){const f=UI.snack.undo;UI.snack=null;f();render()},
@@ -2208,7 +2220,7 @@ function tools(){
   ${g('작은 창 버튼',e('pipbar',[['눌러서 보기',false],['항상 보기',true]]))}
   ${g('영상 앱의 작은 창',e('vpip',[['켜짐',true],['꺼짐',false]]))}
   ${g('기록 상태',[['평소','data','base',(TL.cur||'base')==='base'],['첫 사용','data','empty',TL.cur==='empty'],['긴 이름·큰 값','data','long',TL.cur==='long']])}
-  ${g('문제 상황',[['기록 불러오기 실패','env','recFail='+!ENV.recFail,ENV.recFail],['저장 공간 부족','env','saveFail='+!ENV.saveFail,ENV.saveFail]])}
+  ${g('문제 상황',[['기록 불러오기 실패','env','recFail='+!ENV.recFail,ENV.recFail],['저장 공간 부족','env','saveFail='+!ENV.saveFail,ENV.saveFail],['백업 폴더 없음','env','dir='+!ENV.dir,!ENV.dir]])}
   ${g('테마',e('theme',[['라이트','light'],['다크','dark']]))}
   ${g('글꼴 크기',e('fs',[['100%',1],['130%',1.3],['160%',1.6],['200%',2]]))}
   ${g('화면 폭',e('w',[['412',412],['360',360],['320',320]]))}`;

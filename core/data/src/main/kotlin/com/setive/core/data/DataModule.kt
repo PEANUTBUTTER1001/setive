@@ -3,8 +3,10 @@ package com.setive.core.data
 import android.content.Context
 import com.setive.core.data.db.RecordFile
 import com.setive.core.data.timer.SavedTimerStorage
+import com.setive.core.domain.AutoBackup
 import com.setive.core.domain.Messages
 import com.setive.core.domain.RecordFormat
+import com.setive.core.domain.timer.TimerController
 import com.setive.core.domain.timer.TimerStorage
 import com.setive.core.domain.workout.Library
 import com.setive.core.domain.workout.RecordStore
@@ -34,6 +36,11 @@ internal object DataModule {
 
     @Provides
     fun format(library: Library): RecordFormat = BackupJson(library.exercises)
+
+    @Provides
+    @Singleton
+    fun autoBackup(@ApplicationContext context: Context, store: RecordStore, timer: TimerController, format: RecordFormat, clock: Clock): AutoBackup =
+        FolderBackup(context, store, timer, format, clock, Dispatchers.IO.limitedParallelism(1))
 
     @Provides
     @Singleton

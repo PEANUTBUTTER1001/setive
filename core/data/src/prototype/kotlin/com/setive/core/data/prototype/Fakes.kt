@@ -1,5 +1,7 @@
 package com.setive.core.data.prototype
 
+import com.setive.core.domain.AutoBackup
+import com.setive.core.domain.AutoBackupState
 import com.setive.core.domain.timer.RestLabel
 import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerController
@@ -32,6 +34,24 @@ class MemoryRecords(records: Records, private val library: Library, problem: Loa
     override suspend fun retrySave() = commit { it }
     override suspend fun retryLoad() = false
     override fun closeProblem() = state.update { (it as RecordState.Ready).copy(problem = null) }
+}
+
+/** 폴더에 쓰지 않고 상태만 바뀌는 자동 백업 */
+class MemoryAutoBackup(state: AutoBackupState = AutoBackupState()) : AutoBackup {
+    override val state = MutableStateFlow(state)
+    var forgotten = false
+        private set
+
+    override fun turnOn(folder: String) {
+        state.value = AutoBackupState(folder)
+    }
+
+    override fun turnOff(wiped: Boolean) {
+        state.value = AutoBackupState()
+        forgotten = wiped
+    }
+
+    override fun save() = Unit
 }
 
 /** 알람과 알림 없이 상태만 바뀌는 타이머 */
