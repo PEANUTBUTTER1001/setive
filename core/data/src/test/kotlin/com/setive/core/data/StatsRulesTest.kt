@@ -9,6 +9,7 @@ import com.setive.core.domain.workout.Period
 import com.setive.core.domain.workout.PeriodTotals
 import com.setive.core.domain.workout.StatMetric
 import com.setive.core.domain.workout.WeightUnit
+import com.setive.core.domain.workout.Workout
 import com.setive.core.domain.workout.dayOf
 import com.setive.core.domain.workout.historyOf
 import com.setive.core.domain.workout.inSpan
@@ -19,6 +20,8 @@ import com.setive.core.domain.workout.totalsOf
 import com.setive.core.domain.workout.trendMetrics
 import com.setive.core.domain.workout.trendOf
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlin.math.floor
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -55,6 +58,23 @@ class StatsRulesTest {
             assertEquals(name, o.getJSONArray("short").strings(), StatMetric.entries.map { it.shortText(it.of(totals)) })
             assertEquals(name, o.getJSONArray("text").strings(), StatMetric.entries.map { it.text(it.of(totals), unit) })
         }
+    }
+
+    @Test
+    fun at11WorkoutPastMidnightCountsOnceOnItsFirstDay() {
+        val zone = ZoneId.of("Asia/Seoul")
+        val day = LocalDate.of(2026, 3, 1)
+        fun at(date: LocalDate, hour: Int, minute: Int) = date.atTime(hour, minute).atZone(zone).toInstant().toEpochMilli()
+        // 2월 28일 23:50에 시작해 3월 1일 0:40에 끝남
+        val workout = workouts.first().copy(startAt = at(day.minusDays(1), 23, 50), endAt = at(day, 0, 40))
+        val list = listOf(workout)
+        assertEquals(list, list.inSpan(Period.Day.span(day, 1), zone))
+        assertEquals(emptyList<Workout>(), list.inSpan(Period.Day.span(day, 0), zone))
+        assertEquals(list, list.inSpan(Period.Month.span(day, 1), zone))
+        assertEquals(emptyList<Workout>(), list.inSpan(Period.Month.span(day, 0), zone))
+        val totals = totalsOf(list, exercises, WeightUnit.Kg, zone)
+        assertEquals(1, totals.days)
+        assertEquals(50 * 60_000L, totals.durationMs)
     }
 
     private fun same(name: String, o: JSONObject, totals: PeriodTotals) {

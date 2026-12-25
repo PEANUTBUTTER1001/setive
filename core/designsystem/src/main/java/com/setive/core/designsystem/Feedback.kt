@@ -9,6 +9,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +45,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
@@ -172,7 +175,8 @@ fun BottomSheet(
     ) {
         Box(
             Modifier.fillMaxSize()
-                .clickable(remember { MutableInteractionSource() }, null, onClickLabel = "닫기", onClick = onDismiss),
+                .clickable(remember { MutableInteractionSource() }, null, onClick = onDismiss)
+                .semantics { contentDescription = "창 닫기" },
         )
         Column(
             Modifier
@@ -186,7 +190,8 @@ fun BottomSheet(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 1.5.rem, topEnd = 1.5.rem))
                     .background(colors.surface)
-                    .clickable(remember { MutableInteractionSource() }, null) { }
+                    // 창 안의 빈 곳을 눌러도 닫히지 않게 함. 화면 낭독이 버튼으로 읽지 않도록 누르기 동작은 두지 않음
+                    .pointerInput(Unit) { detectTapGestures { } }
                     .verticalScroll(rememberScrollState())
                     .windowInsetsPadding(insets)
                     .padding(start = Gutter, end = Gutter, top = 1.25.rem, bottom = 0.75.rem),
