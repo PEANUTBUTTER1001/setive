@@ -17,6 +17,7 @@ import com.setive.core.domain.workout.changeSettings
 import com.setive.core.domain.workout.doneCount
 import com.setive.core.domain.workout.goalChanges
 import com.setive.core.domain.workout.item
+import com.setive.core.domain.workout.lateFinish
 import com.setive.core.domain.workout.mainCount
 import com.setive.core.domain.workout.next
 import com.setive.core.domain.workout.ready
@@ -57,7 +58,7 @@ sealed interface WorkoutSheet {
     data object AskNotification : WorkoutSheet
 
     /** 다른 운동이 진행 중 */
-    data class Busy(val start: Start) : WorkoutSheet
+    data class Busy(val start: Start, val lateAt: Long? = null) : WorkoutSheet
 
     /** 세트 휴식 중에 따로 타이머를 켬 */
     data class NewTimer(val sec: Int) : WorkoutSheet
@@ -72,7 +73,15 @@ sealed interface WorkoutSheet {
     /** [itemId]가 없으면 운동 전체의 메모 */
     data class Note(val itemId: String?) : WorkoutSheet
     data class Plates(val itemId: String, val setId: String, val weight: String) : WorkoutSheet
-    data class Finish(val done: Int, val left: Int, val anyLeft: Boolean, val changes: List<GoalChange>, val chosen: Set<String> = emptySet()) : WorkoutSheet
+    data class Finish(
+        val done: Int,
+        val left: Int,
+        val anyLeft: Boolean,
+        val changes: List<GoalChange>,
+        val chosen: Set<String> = emptySet(),
+        /** 종료를 잊었을 때 마지막 세트를 완료한 시각 */
+        val lateAt: Long? = null,
+    ) : WorkoutSheet
 
     /** 완료한 세트 없이 종료 */
     data object FinishEmpty : WorkoutSheet
@@ -145,7 +154,7 @@ class WorkoutViewModel @Inject constructor(
         val starting = start.isWorkout
         val rest = timer.timer.value?.let { it.isLive && it.rest != null } == true
         when {
-            starting && active != null -> sheet.value = WorkoutSheet.Busy(start)
+            starting && active != null -> sheet.value = WorkoutSheet.Busy(start, active?.lateFinish(clock.millis()))
             start is Start.Timer && rest -> sheet.value = WorkoutSheet.NewTimer(start.sec)
             else -> askThen(start)
         }
@@ -201,8 +210,8 @@ class WorkoutViewModel @Inject constructor(
         send(WorkoutEvent.OpenWorkout)
     }
 
-    /** 진행 중인 운동을 저장하거나 버리고 새로 시작 */
-    fun replaceWith(start: Start) {
+    /** 진행 중인 운동을 [endAt]이나 지금 끝낸 것으로 저장하거나 버리고 새로 시작 */
+    fun replaceWith(start: Start, endAt: Long? = null) {
         sheet.value = null
         val workout = active ?: return askThen(start)
         if (!workout.anyDone) {
@@ -210,7 +219,7 @@ class WorkoutViewModel @Inject constructor(
             return askThen(start)
         }
         if (session.showBrokenSet()) return send(WorkoutEvent.OpenWorkout)
-        once { if (session.finish() != null) askThen(start) }
+        once { if (session.finish(endAt = endAt) != null) askThen(start) }
     }
 
     // 진행
@@ -251,12 +260,13 @@ class WorkoutViewModel @Inject constructor(
                 left = workout.mainCount - workout.doneCount,
                 anyLeft = workout.items.any { item -> item.sets.any { !it.done } },
                 changes = routine?.let { goalChanges(workout, it, state.exercises, settings.value.unit) }.orEmpty(),
+                lateAt = workout.lateFinish(clock.millis()),
             )
         }
     }
 
-    fun finish(newGoals: Set<String>) = once {
-        val done = session.finish(newGoals)
+    fun finish(newGoals: Set<String>, endAt: Long? = null) = once {
+        val done = session.finish(newGoals, endAt)
         sheet.value = null
         if (done != null) send(WorkoutEvent.Finished(done.id))
     }

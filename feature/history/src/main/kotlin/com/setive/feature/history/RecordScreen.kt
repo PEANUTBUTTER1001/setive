@@ -72,6 +72,7 @@ import com.setive.core.domain.workout.WorkoutSet
 import com.setive.core.domain.workout.bestsOf
 import com.setive.core.domain.workout.dateText
 import com.setive.core.domain.workout.dayOf
+import com.setive.core.domain.workout.endDayText
 import com.setive.core.domain.workout.gainsOf
 import com.setive.core.domain.workout.grouped
 import com.setive.core.domain.workout.lengthText
@@ -130,8 +131,11 @@ fun RecordScreen(
     }
 }
 
-/** 19:12–20:04 */
-internal fun timesText(workout: Workout) = "${timeText(workout.startAt)}–${timeText(workout.endAt ?: workout.startAt)}"
+/** 19:12–20:04, 23:30–다음 날 00:40 */
+internal fun timesText(workout: Workout): String {
+    val endAt = workout.endAt ?: workout.startAt
+    return "${timeText(workout.startAt)}–${endDayText(workout.startAt, endAt)}${timeText(endAt)}"
+}
 
 @Composable
 private fun RecordHero(workout: Workout, fresh: Boolean, exercises: Exercises, unit: WeightUnit) {

@@ -51,7 +51,15 @@ abstract class AppScreenTest private constructor(private val scene: String, case
                 onNode(hasSetTextAction()).performTextInput("벤치")
                 pickPart("유산소")
             }
-            "record-error" -> onNodeWithText("저장").performClick()
+            "record-error", "record-empty" -> onNodeWithText("저장").performClick()
+            "sheet-when-error" -> {
+                listOf("시작 시" to "23", "시작 분" to "30", "종료 시" to "23", "종료 분" to "30").forEach { (label, text) ->
+                    onNodeWithContentDescription(label).performTextReplacement(text)
+                }
+                onNodeWithText("적용").performScrollTo().performClick()
+                waitForIdle()
+                onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -9999f) }
+            }
             "routine-error", "exform-error" -> onNodeWithText(if (scene == "routine-error") "저장" else "만들기").performClick()
             "exercise-volume" -> {
                 onNodeWithText("전체").performScrollTo().performClick()
@@ -70,7 +78,8 @@ abstract class AppScreenTest private constructor(private val scene: String, case
             "sheet-set" -> viewModel.sheet.value = WorkoutSheet.SetMenu(item, set)
             "sheet-rest" -> viewModel.sheet.value = WorkoutSheet.RestTime(item)
             "sheet-note" -> viewModel.sheet.value = WorkoutSheet.Note(item)
-            "sheet-finish" -> viewModel.requestFinish()
+            "sheet-busy-late" -> viewModel.request(Start.Free)
+            "sheet-finish", "sheet-finish-late" -> viewModel.requestFinish()
             "sheet-plates", "sheet-smith" -> viewModel.openPlates(item)
         }
         settle()
@@ -86,7 +95,7 @@ abstract class AppScreenTest private constructor(private val scene: String, case
     // 한 줄보다 긴 낱말을 나눌 때 프로토타입은 물음표만 다음 줄에 남기고, 앱은 앞 글자와 함께 내림
     override fun known(case: Case): Set<String> {
         val (word, width) = mapOf(
-            "sheet-finish" to ("끝내시겠습니" to 320), "sheet-leave" to ("나가시겠습니" to 320),
+            "sheet-finish" to ("끝내시겠습니" to 320), "sheet-finish-late" to ("끝내시겠습니" to 320), "sheet-leave" to ("나가시겠습니" to 320),
             "sheet-record-delete" to ("삭제하시겠습니" to 360), "sheet-record-discard" to ("버리시겠습니" to 320),
             "sheet-restore" to ("바꾸시겠습니" to 320), "sheet-wipe" to ("삭제하시겠습니" to 360),
         )[scene] ?: return emptySet()
@@ -134,7 +143,7 @@ class TimerScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class SheetScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
-    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("sheet-busy", "sheet-item", "sheet-set", "sheet-rest", "sheet-note", "sheet-finish", "sheet-plates", "sheet-smith") }
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("sheet-busy", "sheet-busy-late", "sheet-finish-late", "sheet-item", "sheet-set", "sheet-rest", "sheet-note", "sheet-finish", "sheet-plates", "sheet-smith") }
 }
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -175,6 +184,11 @@ class RecordsScreensTest(scene: String, case: Case) : AppScreenTest(scene, case)
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class RecordScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
     companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("record", "record-edit", "record-error", "sheet-record", "sheet-record-delete", "sheet-record-discard") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class PastWorkoutScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("record-new", "record-empty", "sheet-record-new", "sheet-when", "sheet-when-error") }
 }
 
 @RunWith(ParameterizedRobolectricTestRunner::class)

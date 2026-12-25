@@ -163,11 +163,13 @@ class RecordEditor(private val store: RecordStore, private val messages: Message
 
     // 지난 기록
 
-    /** 잘못 적은 세트와 종목이 없는 기록은 부르는 쪽에서 먼저 거름. 저장하지 못하면 false */
+    /** 없던 기록이면 추가함. 잘못 적은 세트와 종목이 없는 기록은 부르는 쪽에서 먼저 거름. 저장하지 못하면 false */
     suspend fun saveWorkout(draft: Workout): Boolean {
         val workout = draft.copy(note = draft.note.trim(), items = draft.items.map { item -> item.copy(sets = item.sets.map { it.normalized() }) })
-        val saved = store.commit { all -> all.copy(workouts = all.workouts.map { if (it.id == workout.id) workout else it }) }
-        if (saved) messages.show("기록을 수정했습니다")
+        val isNew = records.workouts.none { it.id == workout.id }
+        // 날짜를 바꾸면 순서도 바뀜
+        val saved = store.commit { all -> all.copy(workouts = (all.workouts.filter { it.id != workout.id } + workout).recentFirst()) }
+        if (saved) messages.show(if (isNew) "운동을 추가했습니다" else "기록을 수정했습니다")
         return saved
     }
 

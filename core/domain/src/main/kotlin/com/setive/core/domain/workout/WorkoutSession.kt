@@ -65,9 +65,9 @@ class WorkoutSession(
         store.change { it.copy(active = workout) }
     }
 
-    /** 완료한 세트만 기록으로 저장하고 끝냄. 저장하지 못하면 null이고 운동을 계속함 */
-    suspend fun finish(newGoals: Set<String> = emptySet()): Workout? {
-        val done = active?.finished(clock()) ?: return null
+    /** 완료한 세트만 기록으로 저장하고 끝냄. [endAt]이 없으면 지금 끝낸 것으로 함. 저장하지 못하면 null이고 운동을 계속함 */
+    suspend fun finish(newGoals: Set<String> = emptySet(), endAt: Long? = null): Workout? {
+        val done = active?.let { it.finished(endAt?.coerceAtLeast(it.startAt) ?: clock()) } ?: return null
         val saved = store.commit { records ->
             records.copy(
                 active = null,

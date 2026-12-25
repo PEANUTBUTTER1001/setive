@@ -43,11 +43,13 @@ import com.setive.core.domain.workout.change
 import com.setive.core.domain.workout.settings
 import com.setive.feature.exercise.ExerciseFormScreen
 import com.setive.feature.exercise.ExerciseMenuSheet
+import com.setive.feature.history.NewRecordSheet
 import com.setive.feature.history.RecordDeleteSheet
 import com.setive.feature.history.RecordDiscardSheet
 import com.setive.feature.history.RecordEditScreen
 import com.setive.feature.history.RecordMenuSheet
 import com.setive.feature.history.RecordsView
+import com.setive.feature.history.WorkoutTimeSheet
 import com.setive.feature.routine.RoutineEditScreen
 import com.setive.feature.routine.RoutineMenuSheet
 import com.setive.feature.settings.BackupSheet
@@ -89,7 +91,7 @@ class PrototypeScene(private val name: String) {
             "exercise" -> "exercise:" + it.getString("id")
             "myex" -> "my-exercises"
             "starter" -> "starter:" + it.getString("id")
-            "record" -> (if (it.optBoolean("fresh")) "summary:" else "record:") + it.getString("id")
+            "record" -> (if (it.optBoolean("fresh")) "summary:" else "record:") + it.optString("id")
             "plates" -> "plates:" + if (it.text("u") == "lb") WeightUnit.Lb.name else ""
             "doc" -> "document:" + mapOf("help" to Document.Help, "privacy" to Document.Privacy, "terms" to Document.Terms).getValue(it.getString("k")).name
             else -> n
@@ -173,7 +175,9 @@ class PrototypeScene(private val name: String) {
                 PrototypeData.routine(o), top.optBoolean("isNew"), imported = false, ready, editor, format, viewModel.messages,
                 emptyList(), {}, {}, {}, {}, {},
             )
-            "record" -> RecordEditScreen(PrototypeData.workout(o, recorded = true), ready, editor, format, emptyList(), {}, {}, {}, {}, {})
+            "record" -> RecordEditScreen(
+                PrototypeData.workout(o, recorded = true), top.optBoolean("isNew"), ready, editor, format, clock::millis, emptyList(), {}, {}, {}, {}, {}, {},
+            )
             "exform" -> {
                 val start = ExerciseDraft(
                     o.getString("name"), PrototypeData.part(o.getString("part")), Equipment.entries.first { it.label == o.getString("eq") },
@@ -187,6 +191,8 @@ class PrototypeScene(private val name: String) {
     /** 아래에서 올라온 창만 */
     @Composable
     fun Sheet() = Screen(Modifier.fillMaxSize()) {
+        val focus = LocalFocusManager.current
+        clearFocus = { focus.clearFocus() }
         val ready by store.state.collectAsStateWithLifecycle()
         WorkoutSheets(viewModel, ready as RecordState.Ready, PhoneActions())
         BackupSheets(backups, ready as RecordState.Ready, {}, {})
@@ -211,6 +217,8 @@ class PrototypeScene(private val name: String) {
             "sheet-leave" -> LeaveSheet({}, {})
             "sheet-record" -> RecordMenuSheet(record(ready), {}, {}, {}, {})
             "sheet-record-delete" -> RecordDeleteSheet(record(ready), ready, editor, {}, {})
+            "sheet-record-new" -> NewRecordSheet(LocalDate.of(2026, 12, 20), ready.records.routines, {}, {})
+            "sheet-when", "sheet-when-error" -> WorkoutTimeSheet(record(ready), clock::millis, {}) { _, _ -> }
             "sheet-record-discard" -> RecordDiscardSheet({}, {})
         }
     }

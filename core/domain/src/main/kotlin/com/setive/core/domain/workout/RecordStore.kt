@@ -41,7 +41,7 @@ data class Records(
 
 fun List<Workout>.recentFirst() = sortedByDescending { it.startAt }
 
-private val Workout.lastDoneAt get() = items.flatMap { it.sets }.mapNotNull { it.doneAt }.maxOrNull()
+internal val Workout.lastDoneAt get() = items.flatMap { it.sets }.mapNotNull { it.doneAt }.maxOrNull()
 
 enum class LoadProblem {
     /** 기록 파일을 열지 못함. 파일은 그대로 있음 */

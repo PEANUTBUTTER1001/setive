@@ -15,11 +15,14 @@ import com.setive.core.domain.settings.TextSize
 import com.setive.core.domain.settings.ThemeChoice
 import com.setive.core.domain.workout.LoadProblem
 import com.setive.core.domain.workout.PlateSetup
+import com.setive.core.domain.workout.RecordEditor
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.Records
 import com.setive.core.domain.workout.SetField
 import com.setive.core.domain.workout.SetKind
 import com.setive.core.domain.workout.WorkoutSession
+import com.setive.core.domain.workout.dayOf
+import com.setive.core.domain.workout.pastWorkout
 import com.setive.core.domain.workout.plus
 import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.startFree
@@ -157,6 +160,32 @@ class SavedRecordsTest {
         app = same(app)
         assertEquals(done, app.settle().records.workouts.first())
         assertEquals(1, app.settle().records.workouts.first().totals(app.settle().exercises, WeightUnit.Kg).sets)
+    }
+
+    @Test
+    fun addedAndMovedWorkoutsSurviveARestart() {
+        var app = App().also { it.ready() }
+        val seed = seed()
+        app.store.change { seed }
+        app = same(app)
+        val state = app.settle()
+        clock = seed.workouts.first().startAt + 30 * 86_400_000L
+        val day = dayOf(seed.workouts.first().startAt).plusDays(10)
+        val draft = pastWorkout(day, seed.routines.first(), seed.workouts, state.exercises, WeightUnit.Kg, clock)
+        assertTrue(runBlocking { RecordEditor(app.store, app.messages) { clock }.saveWorkout(draft) })
+        app = same(app)
+        assertEquals(draft.startAt to draft.endAt, app.settle().records.workouts.first().let { it.startAt to it.endAt })
+        // 가장 오래된 기록을 어제로 옮김
+        val old = app.settle().records.workouts.last()
+        val moved = old.copy(startAt = clock - 86_400_000, endAt = clock - 82_800_000)
+        assertTrue(runBlocking { RecordEditor(app.store, app.messages) { clock }.saveWorkout(moved) })
+        app = same(app)
+        assertEquals(listOf(moved.id, draft.id), app.settle().records.workouts.take(2).map { it.id })
+        assertEquals(seed.workouts.size + 1, app.settle().records.workouts.size)
+        // 백업 파일로 옮겨도 그대로
+        val format = BackupJson(library.exercises)
+        app.settle().records.workouts.take(2).forEach { assertEquals(it, format.readWorkout(format.writeWorkout(it))) }
+        app.kill()
     }
 
     @Test

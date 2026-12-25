@@ -56,6 +56,7 @@ import com.setive.core.domain.workout.Workout
 import com.setive.core.domain.workout.changeSettings
 import com.setive.core.domain.workout.dayOf
 import com.setive.core.domain.workout.newId
+import com.setive.core.domain.workout.pastWorkout
 import com.setive.core.domain.workout.ready
 import com.setive.core.domain.workout.settings
 import com.setive.core.domain.workout.toRoutine
@@ -65,6 +66,7 @@ import com.setive.feature.exercise.MyExercisesScreen
 import com.setive.feature.exercise.PickExercisesScreen
 import com.setive.feature.exercise.draft
 import com.setive.feature.exercise.newExerciseDraft
+import com.setive.feature.history.NewRecordSheet
 import com.setive.feature.history.RecordEditScreen
 import com.setive.feature.history.RecordScreen
 import com.setive.feature.history.RecordsScreen
@@ -96,6 +98,7 @@ import com.setive.feature.workout.WorkoutScreen
 import com.setive.feature.workout.WorkoutSheets
 import com.setive.feature.workout.WorkoutViewModel
 import com.setive.feature.workout.rememberToday
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 
 /** 탭 위에 쌓이는 화면의 이름. 앱이 정리됐다가 돌아와도 보던 화면을 되살리도록 글자로 보관 */
@@ -107,6 +110,9 @@ private object Route {
     const val SUMMARY = "summary:"
     const val RECORD = "record:"
     const val EDIT_RECORD = "record-edit:"
+
+    /** 지난 운동 추가. 뒤에 날짜와, 골랐으면 루틴 */
+    const val NEW_RECORD = "record-new:"
 
     /** 종목 고르기. 고른 종목은 바로 아래에 쌓인 화면으로 */
     const val PICK = "pick"
@@ -282,7 +288,14 @@ fun SetiveScreen(
         )
 
         @Composable
-        fun Records() = RecordsScreen(ready, recordsView, { recordsView = it }, today, workouts.clock::millis, openRecord, openExercise, home)
+        fun Records() = RecordsScreen(ready, recordsView, { recordsView = it }, today, workouts.clock::millis, openRecord, openExercise, home) { day ->
+            sheets.show { close ->
+                NewRecordSheet(day, records.routines, close) { routine ->
+                    // 직접 고르면 종목 고르기부터 엶
+                    show(listOfNotNull("${Route.NEW_RECORD}$day:${routine?.id.orEmpty()}", Route.PICK.takeIf { routine == null }))
+                }
+            }
+        }
 
         @Composable
         fun Settings() {
@@ -302,6 +315,17 @@ fun SetiveScreen(
                 onWipe = { backups.sheet.value = BackupSheet.Wipe },
             )
         }
+
+        @Composable
+        fun EditRecord(start: Workout, isNew: Boolean) = RecordEditScreen(
+            start, isNew, ready, editor, format, workouts.clock::millis, picked,
+            onPickedUsed = { picked = emptyList() },
+            onPickExercises = { push(Route.PICK) },
+            onUnsaved = markUnsaved,
+            onDeleted = { show(stack.dropLast(2)) },
+            onMoved = { recordsView = recordsView.ofDay(it) },
+            onBack = pop,
+        )
 
         @Composable
         fun Record(workout: Workout, fresh: Boolean) = RecordScreen(
@@ -385,6 +409,13 @@ fun SetiveScreen(
                 }
                 route == Route.NEW_ROUTINE -> EditRoutine(remember { Routine(newId(), "", emptyList()) }, isNew = true)
                 routine != null -> EditRoutine(routine, isNew = false)
+                route.startsWith(Route.NEW_RECORD) -> {
+                    val (day, id) = route.removePrefix(Route.NEW_RECORD).split(':', limit = 2)
+                    val start = remember {
+                        pastWorkout(LocalDate.parse(day), records.routines.firstOrNull { it.id == id }, records.workouts, ready.exercises, records.settings.unit, workouts.clock.millis())
+                    }
+                    EditRecord(start, isNew = true)
+                }
                 exercise != null && route.startsWith(Route.EDIT_EXERCISE) -> EditExercise(exercise.draft(), exercise.id)
                 exercise != null -> ExerciseScreen(
                     exercise, ready, editor, today,
@@ -397,14 +428,7 @@ fun SetiveScreen(
                     showTab(Tab.ROUTINES)
                 }
                 record != null && route.startsWith(Route.RECORD_ROUTINE) -> EditRoutine(remember { record.toRoutine() }, isNew = true, imported = true)
-                record != null && route.startsWith(Route.EDIT_RECORD) -> RecordEditScreen(
-                    record, ready, editor, format, picked,
-                    onPickedUsed = { picked = emptyList() },
-                    onPickExercises = { push(Route.PICK) },
-                    onUnsaved = markUnsaved,
-                    onDeleted = { show(stack.dropLast(2)) },
-                    onBack = pop,
-                )
+                record != null && route.startsWith(Route.EDIT_RECORD) -> EditRecord(record, isNew = false)
                 record != null -> Record(record, fresh = route.startsWith(Route.SUMMARY))
                 // 운동을 막 끝냈으면 요약으로 넘어가는 중. 그대로 남아 있으면 홈으로
                 else -> LaunchedEffect(Unit) {
