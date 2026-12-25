@@ -30,9 +30,9 @@ fun pastWorkout(
     )
 }
 
-/** 지난 운동에 넣을 종목. 그 운동보다 먼저 한 기록, 루틴 목표 순으로 채움 */
+/** 지난 운동에 넣을 종목. 그 운동보다 먼저 한 기록, 루틴 목표 순으로 채움. 시작 시각이 같으면 이미 있는 기록이 먼저 */
 fun pastItem(exerciseId: String, startAt: Long, workouts: List<Workout>, exercises: Exercises, unit: WeightUnit, goal: RoutineItem? = null): WorkoutItem {
-    val last = lastTime(exerciseId, workouts.filter { it.startAt < startAt })
+    val last = lastTime(exerciseId, workouts.filter { it.startAt <= startAt })
     // 목표를 고친 때는 그날보다 뒤이므로 견주지 않음
     val item = prefill(newId(), exercises[exerciseId], last, unit, goal?.copy(goalSetAt = 0))
     return item.copy(sets = item.sets.map { it.copy(done = true) })

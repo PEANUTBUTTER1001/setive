@@ -79,7 +79,7 @@ data class Best(val exercise: Exercise, val metric: Metric, val set: WorkoutSet)
 
 /** 이 운동에서 앞선 기록을 넘은 모든 순간. 처음 하는 종목은 비교할 기록이 없어 제외 */
 fun bestMoments(exercise: Exercise, workout: Workout, history: List<Workout>): List<Best> {
-    val old = history.filter { it.id != workout.id && it.startAt < workout.startAt }.flatMap { it.mainSets(exercise.id) }
+    val old = history.filter { it.isBefore(workout) }.flatMap { it.mainSets(exercise.id) }
     if (old.isEmpty()) return emptyList()
     val sets = workout.mainSets(exercise.id)
     return exercise.type.bestMetrics.flatMap { metric ->
@@ -158,7 +158,7 @@ private fun subject(word: String) = if ((word.last() - '가') % 28 > 0) "이" el
 fun gainsOf(workout: Workout, history: List<Workout>, exercises: Exercises, unit: WeightUnit, bests: List<Best>): List<Gain> {
     val gains = workout.exerciseIds.flatMap { id ->
         val exercise = exercises[id]
-        val before = history.firstOrNull { it.id != workout.id && it.startAt < workout.startAt && it.mainSets(id).isNotEmpty() }
+        val before = history.firstOrNull { it.isBefore(workout) && it.mainSets(id).isNotEmpty() }
             ?: return@flatMap emptyList()
         exercise.type.trendMetrics.mapNotNull { metric ->
             if (bests.any { it.exercise.id == id && it.metric == metric }) return@mapNotNull null
@@ -182,5 +182,5 @@ internal fun Workout.setsOf(exerciseId: String) = items.filter { it.exerciseId =
 
 /** 직전 같은 종목 기록 */
 fun previousSets(workout: Workout, exerciseId: String, history: List<Workout>): List<WorkoutSet>? =
-    history.firstOrNull { it.id != workout.id && it.startAt < workout.startAt && it.mainSets(exerciseId).isNotEmpty() }
+    history.firstOrNull { it.isBefore(workout) && it.mainSets(exerciseId).isNotEmpty() }
         ?.items?.firstOrNull { item -> item.exerciseId == exerciseId && item.sets.any { it.isMain } }?.sets

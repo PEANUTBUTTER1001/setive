@@ -3,6 +3,7 @@ package com.setive.core.data
 import com.setive.core.data.prototype.MemoryRecords
 import com.setive.core.data.prototype.MemoryTimer
 import com.setive.core.domain.Messages
+import com.setive.core.domain.workout.Metric
 import com.setive.core.domain.workout.RecordEditor
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.Records
@@ -17,6 +18,7 @@ import com.setive.core.domain.workout.WorkoutSet
 import com.setive.core.domain.workout.WorkoutTime
 import com.setive.core.domain.workout.bestsOf
 import com.setive.core.domain.workout.endDayText
+import com.setive.core.domain.workout.gainsOf
 import com.setive.core.domain.workout.historyOf
 import com.setive.core.domain.workout.inSpan
 import com.setive.core.domain.workout.lastTime
@@ -24,9 +26,12 @@ import com.setive.core.domain.workout.lateFinish
 import com.setive.core.domain.workout.lateFinishText
 import com.setive.core.domain.workout.pastWorkout
 import com.setive.core.domain.workout.previousSets
+import com.setive.core.domain.workout.routineTurns
+import com.setive.core.domain.workout.startRoutine
 import com.setive.core.domain.workout.timeInput
 import com.setive.core.domain.workout.timeOf
 import com.setive.core.domain.workout.totalsOf
+import com.setive.core.domain.workout.trimmed
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -144,6 +149,86 @@ class PastWorkoutTest {
         val days = listOf(10, 22).map { totalsOf(records.workouts.inSpan(Span(LocalDate.of(2026, 12, it), LocalDate.of(2026, 12, it + 1))), state.exercises, WeightUnit.Kg) }
         assertEquals(listOf(0L, 1200L), days.map { it.volume })
         assertEquals(55 * 60_000L, days[1].durationMs)
+    }
+
+    /** 목표를 60kg으로 바꾸며 끝낸 운동의 종료 시각과 중량을 고친 뒤 채우는 값 */
+    @Test
+    fun correctedRecordComesBeforeTheGoalSetWhenItFinished() = runBlocking {
+        val end = recent.endAt!!
+        fun first() = startRoutine(records.routines[0], records.workouts, state.exercises, WeightUnit.Kg, now).items[0].let { it.sets[0].weight to it.newGoal }
+        store.change { it.copy(routines = listOf(routine.copy(items = listOf(goal("a", bench, "60", end), goal("b", row, "50", now))))) }
+        assertEquals("60" to false, first())
+
+        fun corrected(endAt: Long) = recent.copy(endAt = endAt, items = recent.items.map { item -> item.copy(sets = item.sets.map { it.copy(weight = "62.5") }) })
+        listOf(end - 1_800_000, end + 1_800_000, end - 2_400_000).forEach { endAt ->
+            assertTrue(editor.saveWorkout(corrected(endAt)))
+            assertEquals("62.5" to false, first())
+        }
+        // 다른 때 고친 목표는 그대로
+        assertEquals(listOf(end - 2_400_000, now), records.routines[0].items.map { it.goalSetAt })
+
+        // 기록을 고친 뒤 루틴에서 바꾼 목표는 먼저 씀
+        val edited = records.routines[0].let { r -> r.copy(items = r.items.map { item -> if (item.id == "a") item.copy(sets = item.sets.map { it.copy(weight = "65") }) else item }) }
+        assertTrue(editor.saveRoutine(edited))
+        assertEquals("65" to true, first())
+        assertTrue(editor.saveWorkout(corrected(end - 3_000_000)))
+        assertEquals("65" to true, first())
+    }
+
+    @Test
+    fun failedSaveKeepsTheGoalTime() = runBlocking {
+        store.change { it.copy(routines = listOf(routine.copy(items = listOf(goal("a", bench, "60", recent.endAt!!))))) }
+        val before = records
+        store.failing = true
+        assertFalse(editor.saveWorkout(recent.copy(endAt = recent.endAt!! - 1_800_000)))
+        assertEquals(before, records)
+    }
+
+    @Test
+    fun laterAddedWorkoutComesAfterOneWithTheSameStart() = runBlocking {
+        val day = LocalDate.of(2026, 12, 22)
+        fun add(weight: String): Workout {
+            val draft = past(day).let { it.copy(items = listOf(it.items[0].copy(sets = it.items[0].sets.map { set -> set.copy(weight = weight) }))) }
+            assertTrue(runBlocking { editor.saveWorkout(draft) })
+            return records.workouts.first { it.id == draft.id }
+        }
+        fun labels(workout: Workout) = bestsOf(workout, records.workouts, state.exercises).map { it.label }
+        val heavy = add("65")
+        assertEquals("65", past(day).items[0].sets[0].weight)
+        Thread.sleep(2)
+        val light = add("62.5")
+        assertEquals(heavy.startAt, light.startAt)
+        assertEquals(listOf("최고 중량", "한 세트 볼륨"), labels(heavy))
+        assertEquals(emptyList<String>(), labels(light))
+        assertEquals("65", previousSets(light, bench, records.workouts)!![0].weight)
+        assertEquals("60", previousSets(heavy, bench, records.workouts)!![0].weight)
+        assertEquals(listOf(light.id, heavy.id, "recent", "old"), records.workouts.map { it.id })
+        assertEquals("62.5", lastTime(bench, records.workouts)!!.sets[0].weight)
+
+        // 앞의 기록을 고쳐 저장하거나 지웠다 되돌려도 순서 유지
+        val order = records.workouts.map { it.id }
+        assertTrue(editor.saveWorkout(heavy.copy(note = "메모")))
+        assertEquals(order, records.workouts.map { it.id })
+        editor.deleteWorkout(light.id)
+        messages.current.value!!.undo!!()
+        assertEquals(order, records.workouts.map { it.id })
+
+        // 늘어난 점도 먼저 추가한 운동과 견줌
+        Thread.sleep(2)
+        val more = add("64")
+        assertEquals(listOf("62.5"), gainsOf(more, records.workouts, state.exercises, WeightUnit.Kg, emptyList()).filter { it.metric == Metric.TopWeight }.map { trimmed(it.before.value) })
+    }
+
+    @Test
+    fun routineDoneLaterAtTheSameStartIsNotNext() = runBlocking {
+        val other = routine.copy(id = "r2", name = "하체", items = listOf(goal("d", bench, "70", 0)))
+        store.change { it.copy(routines = listOf(routine, other), workouts = emptyList()) }
+        val day = LocalDate.of(2026, 12, 22)
+        listOf(other, routine).forEach {
+            assertTrue(editor.saveWorkout(past(day, it)))
+            Thread.sleep(2)
+        }
+        assertEquals(listOf("r2", "r"), routineTurns(records.routines, records.workouts).map { it.routine.id })
     }
 
     @Test

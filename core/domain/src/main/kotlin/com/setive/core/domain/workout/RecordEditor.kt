@@ -37,6 +37,10 @@ fun Workout.toRoutine() = Routine(
     },
 )
 
+/** 운동을 끝내며 정한 목표는 그 운동의 종료 시각을 따라감. 그대로 두면 고친 기록보다 나중에 정한 목표로 보임 */
+private fun Routine.moveGoals(from: Long, to: Long) =
+    if (items.none { it.goalSetAt == from }) this else copy(items = items.map { if (it.goalSetAt == from) it.copy(goalSetAt = to) else it })
+
 /** 종목을 만들거나 고칠 때 적는 내용 */
 data class ExerciseDraft(
     val name: String,
@@ -167,8 +171,14 @@ class RecordEditor(private val store: RecordStore, private val messages: Message
     suspend fun saveWorkout(draft: Workout): Boolean {
         val workout = draft.copy(note = draft.note.trim(), items = draft.items.map { item -> item.copy(sets = item.sets.map { it.normalized() }) })
         val isNew = records.workouts.none { it.id == workout.id }
-        // 날짜를 바꾸면 순서도 바뀜
-        val saved = store.commit { all -> all.copy(workouts = (all.workouts.filter { it.id != workout.id } + workout).recentFirst()) }
+        val saved = store.commit { all ->
+            val oldEnd = all.workouts.firstOrNull { it.id == workout.id }?.endAt
+            all.copy(
+                // 날짜를 바꾸면 순서도 바뀜
+                workouts = (all.workouts.filter { it.id != workout.id } + workout).recentFirst(),
+                routines = if (oldEnd == null || oldEnd == workout.endAt) all.routines else all.routines.map { it.moveGoals(oldEnd, workout.endAt!!) },
+            )
+        }
         if (saved) messages.show(if (isNew) "운동을 추가했습니다" else "기록을 수정했습니다")
         return saved
     }
