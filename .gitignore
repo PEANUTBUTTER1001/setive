@@ -1,2 +1,14 @@
 # 프로토타입 원본과 비교용 화면. 앱에는 들어가지 않음
 /prototype/
+
+.gradle/
+.kotlin/
+.idea/
+build/
+local.properties
+*.iml
+*.apk
+*.aab
+*.jks
+*.keystore
+captures/

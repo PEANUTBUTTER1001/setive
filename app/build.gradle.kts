@@ -17,11 +17,11 @@ android {
         isIncludeAndroidResources = true
         all {
             // 기준 그림은 prototype/test/ref.mjs로 만듦. 결과 그림은 build/screens에 저장
-            it.systemProperty("setive.reference", rootDir.resolve("../prototype/baseline/screens").path)
+            it.systemProperty("setive.reference", rootDir.resolve("prototype/baseline/screens").path)
             it.systemProperty("setive.screens", layout.buildDirectory.dir("screens").get().asFile.path)
             it.systemProperty("roborazzi.test.record", "true")
             it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
-            it.inputs.dir(rootDir.resolve("../prototype/baseline/screens"))
+            it.inputs.dir(rootDir.resolve("prototype/baseline/screens"))
             it.maxHeapSize = "3g"
             it.maxParallelForks = 5
         }

@@ -10,8 +10,8 @@ android {
         isIncludeAndroidResources = true
         all {
             // 프로토타입의 계산 결과. prototype/test/rules.mjs로 만듦
-            it.systemProperty("setive.rules", rootDir.resolve("../prototype/baseline/rules/rules.json").path)
-            it.inputs.dir(rootDir.resolve("../prototype/baseline/rules"))
+            it.systemProperty("setive.rules", rootDir.resolve("prototype/baseline/rules/rules.json").path)
+            it.inputs.dir(rootDir.resolve("prototype/baseline/rules"))
         }
     }
     // 프로토타입 자료를 읽는 시험 도구. 앱 화면 비교에서도 함께 씀

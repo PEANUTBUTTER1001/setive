@@ -86,7 +86,7 @@
 
 ## 구현 방향
 
-- 위치: `android/` 폴더. 기존 템플릿 `androidbasetemplate`(Kotlin·Compose, 최저 Android 8, 대상 API 37) 재사용. 최저 버전은 실측 후 확정.
+- 위치: 저장소 루트. Android Studio에서 `setive` 폴더를 바로 엶. 기존 템플릿 `androidbasetemplate`(Kotlin·Compose, 최저 Android 8, 대상 API 37) 재사용. 최저 버전은 실측 후 확정.
 - 화면: Material 기본 모양 대신 프로토타입의 색·크기 값으로 전용 구성 요소 제작. 사람 모형은 같은 좌표를 옮겨 직접 그림.
 - 저장: 기기 안 데이터베이스(Room). 첫 버전부터 세트 종류와 원래 입력 단위 포함. 신기록은 저장하지 않고 계산.
 - 종목 번호: `prototype/src/data.js`의 추가 순서로 고정. 새 종목은 목록 끝에만 추가.
