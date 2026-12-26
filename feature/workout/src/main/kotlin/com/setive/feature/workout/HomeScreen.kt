@@ -116,6 +116,8 @@ fun HomeScreen(
     onRecords: () -> Unit,
     onRecord: (String) -> Unit,
     activity: WatchActivity,
+    /** 오늘 걸음수. 읽을 수 없으면 null */
+    steps: Int?,
     /** 오늘의 기록 */
     onToday: () -> Unit,
     /** 워치에만 있는 운동의 내용, 기록 추가, 안내 닫기 */
@@ -139,7 +141,7 @@ fun HomeScreen(
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Gutter, end = Gutter, bottom = 1.5.rem)) {
             if (known) ThisWeek(remember(records.workouts, today) { weekOf(records.workouts, today) }, onWeek)
-            activity.stepsOn(today)?.let { TodaySteps(it, records.health.stepGoal, activity.reachedGoal(today), onToday) }
+            steps?.let { TodaySteps(it, records.health.stepGoal, activity.reachedGoal(today), onToday) }
             activity.missed?.takeIf { known }?.let {
                 Notice(
                     "${dateText(dayOf(it.startAt))} 근력 운동 ${lengthText(it.durationMs)}", "워치에만 있는 운동입니다.", "기록 추가", { onAddMissed(it) },
@@ -202,7 +204,7 @@ private fun TodaySteps(steps: Int, goal: Int, reached: Boolean, onClick: () -> U
         val count = @Composable { m: Modifier ->
             val number = buildAnnotatedString {
                 append(grouped(steps.toLong()))
-                addStyle(SpanStyle(letterSpacing = 0.03.remText), length - 1, length)
+                addStyle(SpanStyle(letterSpacing = (if (goal > 0) 0.03 else 0.0625).remText), length - 1, length)
                 withStyle(SpanStyle(fontFamily = Pretendard, fontSize = 0.875.remText, fontWeight = FontWeight(600), fontFeatureSettings = "")) {
                     append((if (goal > 0) " / ${grouped(goal.toLong())}" else "") + "걸음")
                 }

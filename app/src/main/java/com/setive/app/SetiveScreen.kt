@@ -322,6 +322,7 @@ fun SetiveScreen(
             onRecords = { showTab(Tab.RECORDS) },
             onRecord = openRecord,
             activity = activity,
+            steps = connected.stepsOrZero(today, records.health),
             onToday = {
                 recordsView = recordsView.ofDay(today).copy(stats = false)
                 showTab(Tab.RECORDS)

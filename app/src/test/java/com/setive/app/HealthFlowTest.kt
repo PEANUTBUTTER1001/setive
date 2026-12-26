@@ -293,9 +293,15 @@ class HealthFlowTest {
         app.source.data = HealthData()
         app.health.refresh()
         compose.waitForIdle()
-        assertFalse(hasButton("오늘 기록 보기"))
+        assertTrue(hasButton("오늘 0걸음"))
         assertFalse(shown(missedNotice))
         assertTrue(shown("다음 루틴"))
+
+        // 걸음수를 허용하지 않으면 0으로도 표시하지 않음
+        app.source.access = HealthAccess(HealthApp.Ready, setOf(HealthItem.Exercise))
+        app.health.refresh()
+        compose.waitForIdle()
+        assertFalse(hasButton("오늘 기록 보기"))
     }
 
     @Test

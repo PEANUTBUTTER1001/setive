@@ -1,13 +1,13 @@
 # 프로토타입 대조: 건강 데이터·체중·계층형 설정
 
-- 결론: 구현 진행 중. 182개 가운데 일치 149, 승인된 차이 7, 불일치 3, 미구현 8, 미확인 15
+- 결론: 구현 진행 중. 182개 가운데 일치 150, 승인된 차이 7, 불일치 3, 미구현 8, 미확인 14
 - 계층형 설정, 체중, 건강 데이터 연결, 불러오기 화면까지 구현. 걸음수와 워치 운동 표시(홈·캘린더·통계·유산소)까지 구현. 기록의 심박·칼로리·수면은 다음 단계
 
 ## 1. 기준 및 범위
 
 | 항목 | 내용 |
 |---|---|
-| 기준 원본 | `outputs/setive-prototype.html` · 2,295,024바이트 · SHA-256 `9449df828d83028b8b38e04bb3e4f82ceb26deeb95ae37e131dd26e1934ca4a2`. 확정본에서 P1~P3을 고치고, 등산·일립티컬·로잉·계단 오르기 이름, 목표를 채운 줄의 줄바꿈, 홈 화살표 정렬을 더한 파일 |
+| 기준 원본 | `outputs/setive-prototype.html` · 2,295,128바이트 · SHA-256 `f3c9ff5c9bb39f8ef1ee94251f4a89e5b00fa4fa2dc32dca08858f15312db679`. 확정본에서 P1~P3을 고치고, 등산·일립티컬·로잉·계단 오르기 이름, 목표를 채운 줄의 줄바꿈, 홈 화살표 정렬, 자료가 없는 날의 0걸음을 더한 파일 |
 | 확정 근거 | 2026-12-26 사용자 “setive-prototype.html 확정”, P1~P3 수정은 Q3 승인 |
 | 직전 기준 | `prototype/baseline/setive-prototype-v1.5.html`. 앱 시험의 기준 그림은 새 기준 원본으로 다시 만듦 |
 | 대상 | Setive Android 앱 1.0.0, 브랜치 `feat/health-data`. 최저 Android 8, 대상 API 37 |
@@ -334,7 +334,7 @@
 
 | 영역 | 일치 | 승인된 차이 | 불일치 | 미구현 | 미확인 |
 |---|---|---|---|---|---|
-| 홈 | 9 | 0 | 0 | 0 | 1 |
+| 홈 | 10 | 0 | 0 | 0 | 0 |
 | 루틴 | 9 | 0 | 0 | 0 | 0 |
 | 운동·운동 창 | 27 | 3 | 0 | 0 | 3 |
 | 타이머·알림·작은 창 | 8 | 0 | 0 | 0 | 2 |
@@ -347,7 +347,7 @@
 | 건강 데이터 연결 | 10 | 0 | 1 | 0 | 3 |
 | 백업·문서 | 4 | 2 | 2 | 0 | 2 |
 | 공통 | 6 | 0 | 0 | 0 | 0 |
-| **합계** | **149** | **7** | **3** | **8** | **15** |
+| **합계** | **150** | **7** | **3** | **8** | **14** |
 
 ### 홈
 
@@ -359,7 +359,7 @@
 | HOME-04 저장 공간 부족 | 일치 | feature/workout/…/workout/Notices.kt | 장면 `home-save-failed` · `HomeScreensTest`. 1px 이하 차이: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | HOME-05 시간형 세트 재는 중 | 일치 | feature/workout/…/workout/HomeScreen.kt, feature/workout/…/workout/RestDock.kt | 장면 `home-timing` · `HomeScreensTest`. 1px 이하 차이: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | HOME-06 시간형 세트 준비 중 | 일치 | feature/workout/…/workout/HomeScreen.kt, feature/workout/…/workout/RestDock.kt | 장면 `home-timing-ready` · `HomeScreensTest`. 1px 이하 차이: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
-| HOME-07 오늘 걸음수: 목표 없음 | 미확인 | feature/workout/…/workout/HomeScreen.kt | 구현함. 에뮬레이터에서 표시와 캘린더 이동 확인. 장면 비교 없음 |
+| HOME-07 오늘 걸음수: 목표 없음 | 일치 | feature/workout/…/workout/HomeScreen.kt | 장면 `home-health-zero` · `HomeScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과. 걸음수를 읽을 수 있으면 자료가 없는 날도 0걸음(2026-12-27 사용자 요청) |
 | HOME-08 오늘 걸음수: 목표 미달 | 일치 | feature/workout/…/workout/HomeScreen.kt | 장면 `home-health` · `HomeScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | HOME-09 오늘 걸음수: 목표 달성 | 일치 | feature/workout/…/workout/HomeScreen.kt | 장면 `home-health-done` · `HomeScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | HOME-10 빠뜨린 운동 안내 | 일치 | feature/workout/…/workout/HomeScreen.kt, feature/workout/…/workout/Notices.kt | 장면 `home-health` · `HomeScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과. 추가·닫기·삭제 뒤 다시 알리지 않음은 `HealthFlowTest` |
@@ -624,7 +624,7 @@
 |---|---|---|
 | 미구현 | CAL-07, REC-14~17, HRV-01~03 | 다음 단계에서 구현. 핏3 심박의 시각 간격을 먼저 확인 |
 | 불일치: 폭 320~360·글자 200%에서만 | BAK-01, BAK-02, HC-10 | 같은 조건에서 창 열기. 제목 끝 “까?”의 줄바꿈 |
-| 미확인: 장면 비교 없음 | HOME-07, CAL-04, EXD-11, EXD-13, REC-18, WSH-15~17, BAK-05 | 해당 상태를 만들어 프로토타입과 나란히 비교 |
+| 미확인: 장면 비교 없음 | CAL-04, EXD-11, EXD-13, REC-18, WSH-15~17, BAK-05 | 해당 상태를 만들어 프로토타입과 나란히 비교 |
 | 미확인: 휴대폰이 그리는 화면 | HC-03, HC-04, HC-11, EXT-01, EXT-02, BAK-06 | 실기기. HC-03·04는 Android 13 이하 |
 
 ### 직접 확인할 사항

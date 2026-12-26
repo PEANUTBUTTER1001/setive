@@ -2310,7 +2310,8 @@ function plot(D,{c,y,label,t0=D[0].at,t1=D[D.length-1].at,x=md,dots=true,marks='
 
 /* --- 홈: 이번 주 아래 걸음수 한 줄, 빠뜨린 운동 --- */
 function hHome(){
-  const n=stepsOn(Date.now()),g=S.health.goal,ok=g&&n>=g,s=missed();
+  /* 걸음수를 읽을 수 있으면 아직 자료가 없는 날도 0걸음 */
+  const n=stepsOn(Date.now())??(can('steps')?0:null),g=S.health.goal,ok=g&&n>=g,s=missed();
   return(n===null?'':`<button class="hday" ${A('goToday')} aria-label="오늘 ${cm(n)}걸음${g?`, 목표 ${cm(g)}걸음${ok?' 달성':''}`:''}, 오늘 기록 보기"><span>오늘</span><b class="num ck_">${ok?ic('check'):''}${cm(n)}<small>${g?' / '+cm(g):''}걸음</small></b>${ic('right')}${g?`<i class="hpb" aria-hidden="true"><i style="width:${Math.min(100,n/g*100)}%"></i></i>`:''}</button>`)
     +(s?`<div class="notice hmiss"><button class="np" ${A('hShow',s.id)}><b>${dt(s.startAt)} 근력 운동 ${elK(s.endAt-s.startAt)}</b>워치에만 있는 운동입니다.</button>${btn('기록 추가','hcAdd',s.id,'t')}${ib('x','안내 닫기','hcSkip',s.startAt)}</div>`:'');
 }

@@ -150,7 +150,7 @@ abstract class AppScreenTest private constructor(private val scene: String, case
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class HomeScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
-    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("home", "home-empty", "home-active", "home-save-failed", "home-failed", "loading", "home-health", "home-health-done") }
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("home", "home-empty", "home-active", "home-save-failed", "home-failed", "loading", "home-health", "home-health-done", "home-health-zero") }
 }
 
 @RunWith(ParameterizedRobolectricTestRunner::class)

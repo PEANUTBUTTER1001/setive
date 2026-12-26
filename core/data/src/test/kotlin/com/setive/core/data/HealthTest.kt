@@ -108,6 +108,32 @@ class HealthTest {
         assertEquals(HealthData(), shown)
     }
 
+    /** 자료가 없는 날은 0걸음, 읽지 못했거나 허용하지 않았으면 표시하지 않음 */
+    @Test
+    fun missingStepsAreZeroOnlyAfterReading() {
+        fun steps() = health.state.value.stepsOrZero(today, settings)
+        assertNull(steps())
+        allow(HealthItem.Steps)
+        source.data = null
+        health.answered()
+        assertNull(steps())
+        source.data = HealthData()
+        health.refresh()
+        assertEquals(0, steps())
+        source.data = this.steps
+        health.refresh()
+        assertEquals(5000, steps())
+        source.data = null
+        health.refresh()
+        assertEquals(5000, steps())
+        health.turnOff()
+        assertNull(steps())
+        allow(HealthItem.Exercise)
+        source.data = HealthData()
+        health.turnOn()
+        assertNull(steps())
+    }
+
     /** 권한을 거둔 뒤 읽지 못해도 거둔 정보를 계속 보여 주지 않음 */
     @Test
     fun withdrawnItemsAreHiddenEvenWhenTheReadFails() {

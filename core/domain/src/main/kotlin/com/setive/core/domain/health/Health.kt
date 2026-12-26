@@ -17,8 +17,17 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** 지금 읽은 연결 상태와 자료. 아직 확인하지 않았으면 비어 있음 */
-data class HealthState(val access: HealthAccess? = null, val data: HealthData = HealthData()) {
+data class HealthState(
+    val access: HealthAccess? = null,
+    val data: HealthData = HealthData(),
+    /** 지금 허용한 정보를 한 번이라도 읽었는지. 읽지 못한 것과 자료가 없는 것을 구분 */
+    val read: Boolean = false,
+) {
     fun isOn(settings: HealthSettings) = settings.on && access?.app == HealthApp.Ready && access.items.isNotEmpty()
+
+    /** [day]의 걸음수. 걸음수를 읽었는데 자료가 없으면 0, 읽을 수 없으면 null */
+    fun stepsOrZero(day: LocalDate, settings: HealthSettings) =
+        if (read && isOn(settings) && HealthItem.Steps in access!!.items) data.steps[day] ?: 0 else null
 
     /** 앱에서 끄면 읽어 둔 자료도 쓰지 않음 */
     fun shown(settings: HealthSettings) = if (isOn(settings)) data else HealthData()
@@ -147,15 +156,17 @@ class Health(
         val from = if (access.history) today.minusYears(HISTORY_YEARS) else settings.since?.let { dayOf(it, zone()) } ?: today.minusDays(SHORT_DAYS)
         val on = HealthState(access).isOn(settings)
         // 이번에 읽지 못했으면 앞서 읽은 자료를 그대로 둠. 그 사이 권한을 거둔 정보가 섞여 있으면 두지 않음
-        val earlier = now.value.run { if (access.items.containsAll(this.access?.items.orEmpty())) data else HealthData() }
+        val earlier = now.value.takeIf { access.items.containsAll(it.access?.items.orEmpty()) } ?: HealthState()
         val read = if (on) source.read(start(from), access.items) else HealthData()
+        // 새로 허용한 정보는 아직 읽지 못한 것으로 봄
+        val wasRead = on && (read != null || earlier.read && access.items == earlier.access?.items)
         if (access.items != now.value.access?.items) forget()
         if (read != null) {
             // 끝난 지 얼마 되지 않은 운동은 심박이나 거리가 나중에 들어오기도 함
             known -= read.workouts.filter { it.endAt > clock() - SETTLED_MS }.map { it.id }.toSet()
             wanted += doubled(read.workouts)
         }
-        now.value = HealthState(access, read?.detailed() ?: earlier)
+        now.value = HealthState(access, read?.detailed() ?: earlier.data, wasRead)
         left = AT_MOST
         fill()
         access
