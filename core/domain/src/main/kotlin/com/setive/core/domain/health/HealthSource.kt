@@ -11,8 +11,16 @@ enum class HealthItem(val label: String) {
 /** 휴대폰에서 건강 데이터를 모아 두는 Health Connect의 상태 */
 enum class HealthApp { Ready, Missing, Outdated, Unsupported }
 
-/** [items]는 읽도록 허용한 정보. [history]는 연결하기 30일보다 전의 기록까지 허용했는지 */
-data class HealthAccess(val app: HealthApp, val items: Set<HealthItem> = emptySet(), val history: Boolean = false)
+/** 휴대폰이 허용한 범위 */
+data class HealthAccess(
+    val app: HealthApp,
+    /** 읽도록 허용한 정보 */
+    val items: Set<HealthItem> = emptySet(),
+    /** 연결하기 30일보다 전의 기록까지 허용했는지 */
+    val history: Boolean = false,
+    /** 30일보다 전의 기록을 허용하는 기능이 있는 휴대폰인지 */
+    val canAskHistory: Boolean = true,
+)
 
 enum class Activity(val label: String) {
     Run("달리기"), Treadmill("러닝머신"), Walk("걷기"), Bike("자전거"), Swim("수영"), Lift("근력 운동"),

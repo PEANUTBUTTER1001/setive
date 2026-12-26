@@ -1,0 +1,137 @@
+package com.setive.core.data
+
+import androidx.health.connect.client.records.ExerciseSessionRecord
+import com.setive.core.data.prototype.MemoryHealth
+import com.setive.core.data.prototype.MemoryRecords
+import com.setive.core.domain.Messages
+import com.setive.core.domain.health.Activity
+import com.setive.core.domain.health.Health
+import com.setive.core.domain.health.HealthAccess
+import com.setive.core.domain.health.HealthApp
+import com.setive.core.domain.health.HealthData
+import com.setive.core.domain.health.HealthItem
+import com.setive.core.domain.health.HealthSettings
+import com.setive.core.domain.health.LastData
+import com.setive.core.domain.workout.Records
+import com.setive.core.domain.workout.ready
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 건강 데이터를 켜고 끄는 흐름과, 읽지 못했을 때의 동작 */
+class HealthTest {
+    private val zone = ZoneId.of("Asia/Seoul")
+    private val today = LocalDate.of(2026, 12, 24)
+    private fun start(day: LocalDate) = day.atStartOfDay(zone).toInstant().toEpochMilli()
+    private val now = start(today) + 21 * 3_600_000L
+    private val month = start(today.minusDays(30))
+
+    private val source = MemoryHealth(HealthAccess(HealthApp.Ready))
+    private val store = MemoryRecords(Records(), builtInLibrary())
+    private val messages = Messages()
+    private val health = Health(source, store, messages, { now }, CoroutineScope(Dispatchers.Unconfined)) { zone }
+    private val settings get() = store.ready!!.records.health
+    private val shown get() = health.state.value.shown(settings)
+    private val steps = HealthData(steps = mapOf(today to 5000), synced = LastData(now - 1, "앱"))
+
+    private fun allow(vararg items: HealthItem, history: Boolean = false) {
+        source.access = HealthAccess(HealthApp.Ready, items.toSet(), history)
+    }
+
+    @Test
+    fun allowedItemsAreReadFromThirtyDaysBefore() {
+        health.refresh()
+        assertNull(source.asked)
+        source.data = steps
+        allow(HealthItem.Steps)
+        health.answered()
+        assertEquals(HealthSettings(on = true, since = month), settings)
+        assertEquals(month to setOf(HealthItem.Steps), source.asked)
+        assertEquals(steps, shown)
+        assertEquals("걸음수와 워치 운동을 표시합니다", messages.current.value!!.text)
+        allow(HealthItem.Steps, history = true)
+        health.answeredHistory()
+        assertEquals(start(today.minusYears(3)), source.asked!!.first)
+        assertEquals("이전 기록도 표시합니다", messages.current.value!!.text)
+    }
+
+    @Test
+    fun connectingWithoutDataSaysSo() {
+        allow(HealthItem.Steps)
+        health.answered()
+        assertEquals("연결했습니다. 데이터가 들어오면 표시합니다", messages.current.value!!.text)
+        assertNull(shown.last)
+    }
+
+    /** 휴대폰은 두 번 거절하면 권한 창을 다시 열지 않음 */
+    @Test
+    fun denialsAreCountedAndGrantingInThePhoneSettingsConnects() {
+        health.answered()
+        health.answered()
+        assertEquals(HealthSettings(denied = 2), settings)
+        allow(HealthItem.Steps)
+        health.refresh()
+        assertEquals(HealthSettings(on = true, since = month), settings)
+    }
+
+    @Test
+    fun turningOffInTheAppHidesDataUntilTurnedOn() {
+        source.data = steps
+        allow(HealthItem.Steps)
+        health.answered()
+        health.turnOff()
+        assertEquals(HealthData(), shown)
+        health.refresh()
+        assertFalse(settings.on)
+        assertEquals(HealthData(), health.state.value.data)
+        health.turnOn()
+        assertEquals(steps, shown)
+    }
+
+    @Test
+    fun revokedPermissionDisconnects() {
+        source.data = steps
+        allow(HealthItem.Steps)
+        health.answered()
+        store.change { it.copy(health = it.health.copy(stepGoal = 8000)) }
+        allow()
+        health.refresh()
+        assertEquals(HealthSettings(stepGoal = 8000), settings)
+        assertEquals(HealthData(), shown)
+    }
+
+    /** 읽지 못해도 기록은 그대로이고 앞서 읽은 자료를 계속 보여 줌 */
+    @Test
+    fun failedReadsKeepWhatWasShown() {
+        source.data = steps
+        allow(HealthItem.Steps)
+        health.answered()
+        val records = store.ready!!.records
+        source.data = null
+        health.refresh()
+        assertEquals(steps, shown)
+        source.access = null
+        health.refresh()
+        assertEquals(steps, shown)
+        assertEquals(records, store.ready!!.records)
+        // Health Connect를 지우면 스위치는 그대로 두고 자료만 감춤
+        source.access = HealthAccess(HealthApp.Missing)
+        health.refresh()
+        assertTrue(settings.on)
+        assertEquals(HealthData(), shown)
+    }
+
+    @Test
+    fun exerciseTypesAreGrouped() {
+        assertEquals(Activity.Lift, activity(ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING))
+        assertEquals(Activity.Treadmill, activity(ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL))
+        assertEquals(Activity.Other, activity(ExerciseSessionRecord.EXERCISE_TYPE_YOGA))
+        assertEquals(10, HealthItem.entries.map { it.permission }.toSet().size)
+    }
+}

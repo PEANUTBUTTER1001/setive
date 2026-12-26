@@ -26,6 +26,7 @@ dependencies {
     implementation(libs.androidx.core)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.room.runtime)
+    implementation(libs.androidx.health.connect)
     ksp(libs.room.compiler)
 
     testImplementation(libs.test.junit)
