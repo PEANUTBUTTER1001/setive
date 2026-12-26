@@ -16,13 +16,15 @@ JDK 21로 실행한다. PowerShell에서는 `.\gradlew.bat`을 쓴다. 무엇을
 |---|---|
 | 홈 / 휴식 타이머 | HomeScreensTest / TimerScreensTest |
 | 운동 기록 | WorkoutScreensTest, WorkoutTypesTest, SheetScreensTest, LateFinishTest |
-| 루틴으로 시작, 종목 고르기, 운동 요약 | ListScreensTest |
+| 루틴으로 시작, 종목 고르기, 운동 요약 | ListScreensTest, HealthFlowTest(검색 버튼) |
 | 시간형 운동 타이머, 준비 시간, `core/timer` | TimedSetScreensTest, PrepareScreensTest, TimedSetFlowTest, TimedSetTimerTest, PrepareTimeTest |
 | 루틴 | RoutineScreensTest, EditSheetsTest |
 | 종목 | ExerciseScreensTest, ExerciseListsTest, ExerciseFormTest, EditSheetsTest |
 | 기록, 통계 | RecordsScreensTest, RecordScreensTest |
 | 지난 운동 추가, 날짜·시간 수정 | PastWorkoutScreensTest, PastWorkoutFlowTest |
-| 설정, 원판 / 백업 | SettingsScreensTest, EditSheetsTest / BackupTest |
+| 설정, 원판 / 백업 | SettingsScreensTest, EditSheetsTest, PrepareTimeTest / BackupTest |
+| 건강 데이터 설정·연결 | HealthSettingsTest, HealthFlowTest |
+| 체중, 실제 중량 | WeightScreensTest, ExerciseScreensTest, HealthFlowTest |
 | 도움말, 약관, 복원·삭제 창 | DocumentScreensTest |
 
 ## 2. 구조 지도
@@ -31,17 +33,17 @@ JDK 21로 실행한다. PowerShell에서는 `.\gradlew.bat`을 쓴다. 무엇을
 | 역할 | 경로 | 들어가는 것 |
 |---|---|---|
 | 진입 | `feature/` | 화면과 ViewModel. 사용자 조작을 받아 유스케이스·포트를 호출 |
-| 유스케이스 | `core/domain/src/main/kotlin/com/setive/core/domain/workout/WorkoutSession.kt`, `core/domain/src/main/kotlin/com/setive/core/domain/workout/RecordEditor.kt` | 진행 중인 운동과 기록·루틴·종목 수정의 흐름 조율 |
+| 유스케이스 | `core/domain/src/main/kotlin/com/setive/core/domain/workout/WorkoutSession.kt`, `core/domain/src/main/kotlin/com/setive/core/domain/workout/RecordEditor.kt`, `core/domain/src/main/kotlin/com/setive/core/domain/health/Health.kt` | 진행 중인 운동, 기록·루틴·종목 수정, 건강 데이터 연결·읽기의 흐름 조율 |
 | 도메인 | `core/domain/` | 타이머·신기록·원판·통계 계산과 모델. Android 코드 없음 |
-| 포트 | `core/domain/` 안의 `RecordStore`, `RecordFormat`, `AutoBackup`, `TimerController`, `TimerStorage` | 저장·백업·타이머 인터페이스 |
-| 인프라 | `core/data/`, `core/timer/` | Room·설정 저장·백업 파일 / 정확한 알람·알림·알림 버튼 수신 |
-| 조립 | `app/`, `core/data/src/main/kotlin/com/setive/core/data/DataModule.kt`, `core/timer/src/main/java/com/setive/core/timer/TimerModule.kt` | 앱 시작점, 화면 이동, 작은 창, Hilt 연결 |
+| 포트 | `core/domain/` 안의 `RecordStore`, `RecordFormat`, `AutoBackup`, `TimerController`, `TimerStorage`, `HealthSource` | 저장·백업·타이머·건강 데이터 인터페이스 |
+| 인프라 | `core/data/`, `core/timer/` | Room·설정 저장·백업 파일·Health Connect 읽기 / 정확한 알람·알림·알림 버튼 수신 |
+| 조립 | `app/`, `core/data/src/main/kotlin/com/setive/core/data/DataModule.kt`, `core/timer/src/main/java/com/setive/core/timer/TimerModule.kt` | 앱 시작점, 화면 이동, 작은 창, 불러오는 중 화면, Health Connect가 여는 개인정보 화면, Hilt 연결 |
 | 공유 | `core/designsystem/` | 색·글꼴·공통 부품, 사람 모형, 동작 그림 |
 | 테스트 | `app/src/test/`, `core/data/src/test/`, `core/designsystem/src/test/`, `core/domain/src/test/` | 화면·흐름은 `app`, 규칙·저장은 `core`. 테스트 대역은 `core/data/src/prototype/` |
 
 ## 3. 의존 규칙
 규칙은 §2의 역할 이름으로 적는다. 경로는 §2에만 둔다.
-- [강제] (R1) 모듈 사이의 의존은 진입 → 유스케이스 → 도메인 방향으로만 흐른다. 인프라는 포트를 구현하고 서로 참조하지 않으며, 도메인·포트는 진입·인프라·조립을 import하지 않는다. 모듈 의존성에 없는 참조는 컴파일되지 않으므로 `build.gradle.kts`에 이를 어기는 의존성을 추가하지 않는다.
+- [강제] (R1) 모듈 사이의 의존은 진입 → 유스케이스 → 도메인 방향으로만 흐른다. 인프라는 포트를 구현하고 서로 참조하지 않으며, 도메인·포트는 진입·인프라·조립을 import하지 않는다. 공유는 도메인을 참조할 수 있다. 모듈 의존성에 없는 참조는 컴파일되지 않으므로 `build.gradle.kts`에 이를 어기는 의존성을 추가하지 않는다.
 - [목표] (R2) 파일·DB·알람 접근과 현재 시각 읽기는 인프라와 조립에서만 한다. 시각이 필요한 코드는 `Clock`이나 시각 값을 받는다.
 - [목표] (R3) 구현체 생성과 연결은 조립에서만 한다. 그 밖의 코드는 협력자를 생성자(또는 DI)로 받는다.
 - [목표] (R4) 진입 코드는 입력 검증 → 유스케이스(또는 포트) 호출 → 출력 변환만 한다. 규칙과 계산을 두지 않는다.
@@ -52,10 +54,12 @@ JDK 21로 실행한다. PowerShell에서는 `.\gradlew.bat`을 쓴다. 무엇을
 |---|---|
 | 앱에 들어 있는 종목 | `core/data/src/main/kotlin/com/setive/core/data/Catalog.kt`의 목록 끝. 기존 번호는 바꾸거나 다시 쓰지 않음 |
 | DB 구조 변경 | `core/data/src/main/kotlin/com/setive/core/data/db/RecordDatabase.kt`의 버전과 이전 코드, `core/data/schemas/` |
-| 백업 항목 | `core/data/src/main/kotlin/com/setive/core/data/BackupJson.kt`. 항목이 없는 예전 백업도 읽게 함 |
+| 백업 항목 | `core/data/src/main/kotlin/com/setive/core/data/BackupJson.kt`. 항목이 없는 예전 백업도 읽게 함. 기록의 형식이 틀리면 파일 전체를 거부하고 `BackupJsonTest`에 잘못된 값 시험을 추가 |
+| 건강 데이터 항목 | `core/domain/src/main/kotlin/com/setive/core/domain/health/HealthSource.kt`, `core/data/src/main/kotlin/com/setive/core/data/HealthConnectSource.kt`, `core/data/src/main/AndroidManifest.xml`. 세 곳을 함께 변경 |
+| 설정 항목 | `feature/settings/src/main/kotlin/com/setive/feature/settings/SettingsPages.kt`의 해당 하위 화면. 첫 화면에는 지금 값의 요약만 표시 |
 | 색·글꼴·공통 부품 | `core/designsystem/` |
 | 화면 기준 | `prototype/src/`. 고친 뒤 `outputs/setive-prototype.html`을 다시 만듦 |
-| 라이브러리 버전 / 공통 빌드 설정 | `gradle/libs.versions.toml` / `build-logic/` |
+| 화면 대조 결과 | `docs/prototype-sync.md` |
 
 ## 5. 새 기능 레시피
 - [목표] (R8) 작업 전에 관련 코드의 책임·의존성·기존 관례를 확인하고 아래 순서를 따른다. 일반적인 모범 사례를 이유로 현재 구조를 일괄 교체하지 않는다.
@@ -84,10 +88,14 @@ JDK 21로 실행한다. PowerShell에서는 `.\gradlew.bat`을 쓴다. 무엇을
 - 연결된 휴대폰의 `com.setive.app`과 운동 기록은 시험에 쓰지 않는다. 에뮬레이터나 다른 앱 ID를 쓴다.
 - 진행 중인 운동을 바꾸는 조작은 `WorkoutSession`을 거친다. 화면 없이 알람만 울려도 세트를 완료해야 한다.
 - `prototype/`은 Git에 없다. 이 폴더가 없으면 화면 비교 시험을 실행할 수 없으므로 통과로 보고하지 않는다.
+- 건강 데이터는 읽기만 한다. 쓰기 권한을 추가하지 않고, 읽은 값을 저장·백업하거나 로그에 남기지 않는다. 사용자가 기록에 직접 넣은 워치 운동 값과 다시 알리지 않을 운동의 시작 시각만 저장한다.
+- 체중과 워치 운동을 볼륨·신기록 계산에 넣지 않는다. 건강 데이터를 읽지 못해도 기록과 타이머는 동작해야 한다.
+- 고유 함정: 건강 데이터 권한을 두 번 거절하면 휴대폰이 권한 창을 다시 열지 않는다. 허용할 곳을 안내한다.
 - 프로젝트 고유 함정: (사람이 작성)
 
 ## 8. 완료 조건
 - 바뀐 부분에 해당하는 검증만 실행해 통과한다. 시험 코드를 고쳤으면 그 모듈의 Lint도 실행한다.
+- 공통 부품이나 화면 이동 경로를 바꾸면 그것을 쓰는 화면의 시험을 모두 실행한다.
 
 | 변경 종류 | 실행할 것 |
 |---|---|
