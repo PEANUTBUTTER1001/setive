@@ -67,9 +67,9 @@ fun RestTimeSheet(title: String, current: Int?, close: () -> Unit, resetLabel: S
 fun ColumnScope.DurationFields(min: String, onMin: (String) -> Unit, sec: String, onSec: (String) -> Unit, error: Boolean, onDone: () -> Unit) {
     FieldLabel("직접 입력", Modifier.padding(top = 1.rem))
     val fields = @Composable { input: Modifier ->
-        NumberInput(min, onMin, "분", input, onDone)
+        NumberInput(min, onMin, "분", input, onDone = onDone)
         Txt("분", textStyle())
-        NumberInput(sec, onSec, "초", input, onDone)
+        NumberInput(sec, onSec, "초", input, onDone = onDone)
         Txt("초", textStyle())
     }
     if (LocalFit.current == Fit.Tiny) {

@@ -18,6 +18,7 @@ activity = "1.13.0"
 composeBom = "2026.06.01"
 coroutines = "1.10.2"
 room = "2.8.5"
+healthConnect = "1.1.0"
 
 # 시험
 junit = "4.13.2"
@@ -39,6 +40,8 @@ kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutine
 
 room-runtime = { module = "androidx.room:room-runtime", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
+
+androidx-health-connect = { module = "androidx.health.connect:connect-client", version.ref = "healthConnect" }
 
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "hilt" }

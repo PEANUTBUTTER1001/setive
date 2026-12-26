@@ -34,7 +34,8 @@ internal fun WipeSheet(state: RecordState.Ready, close: () -> Unit, onSaveBackup
     val records = state.records
     ConfirmSheet(
         "모든 기록을 삭제하시겠습니까?",
-        "운동 ${records.workouts.size}회, 루틴 ${records.routines.size}개, 내가 만든 종목 ${records.customExercises.size}개와 설정을 삭제합니다.\n백업 파일이 없으면 되돌릴 수 없습니다.",
+        "운동 ${records.workouts.size}회, 루틴 ${records.routines.size}개, 내가 만든 종목 ${records.customExercises.size}개" + (if (records.weights.isEmpty()) "" else ", 체중 ${records.weights.size}개") +
+            "와 설정을 삭제합니다.\n" + (if (records.health.on) "건강 데이터 연결도 꺼집니다.\n" else "") + "백업 파일이 없으면 되돌릴 수 없습니다.",
         close,
         SheetChoice("백업 저장", ButtonKind.Text) {
             close()
@@ -54,8 +55,9 @@ internal fun RestoreSheet(backup: Backup, state: RecordState.Ready, close: () ->
     val (now, next) = state.records to backup.records
     ConfirmSheet(
         "이 백업으로 바꾸시겠습니까?",
-        "${dateText(dayOf(backup.exportedAt))} 백업 · 운동 ${next.workouts.size}회, 루틴 ${next.routines.size}개, 내 종목 ${next.customExercises.size}개\n" +
-            "지금 있는 운동 ${now.workouts.size}회와 루틴 ${now.routines.size}개는 사라집니다." + if (now.active != null) "\n진행 중인 운동도 함께 사라집니다." else "",
+        "${dateText(dayOf(backup.exportedAt))} 백업 · 운동 ${next.workouts.size}회, 루틴 ${next.routines.size}개, 내 종목 ${next.customExercises.size}개" + (if (backup.hasWeights) ", 체중 ${next.weights.size}개" else "") + "\n" +
+            "지금 있는 운동 ${now.workouts.size}회와 루틴 ${now.routines.size}개" + (if (backup.hasWeights && now.weights.isNotEmpty()) ", 체중 ${now.weights.size}개" else "") + "는 사라집니다." +
+            (if (!backup.hasWeights && now.weights.isNotEmpty()) "\n이 백업에는 체중이 없어 지금 체중을 그대로 둡니다." else "") + if (now.active != null) "\n진행 중인 운동도 함께 사라집니다." else "",
         close,
         SheetChoice("백업으로 바꾸기", ButtonKind.Danger, onRestore),
         SheetChoice("취소", ButtonKind.Text, close),

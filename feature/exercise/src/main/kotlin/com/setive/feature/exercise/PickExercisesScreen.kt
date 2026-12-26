@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.getOrNull
 import com.setive.core.designsystem.ActionBar
@@ -71,7 +72,16 @@ fun PickExercisesScreen(
     /** 여기서 새 종목 만들기로 가서 방금 만든 종목 */
     created: String? = null,
     onCreatedUsed: () -> Unit = {},
+    /** 검색 버튼으로 열었으면 바로 입력하게 함 */
+    toSearch: Boolean = false,
+    onSearchShown: () -> Unit = {},
 ) {
+    val search = remember { FocusRequester() }
+    LaunchedEffect(toSearch) {
+        if (!toSearch) return@LaunchedEffect
+        search.requestFocus()
+        onSearchShown()
+    }
     var query by rememberSaveable { mutableStateOf("") }
     var part by rememberSaveable { mutableStateOf(startPart) }
     var equipment by rememberSaveable { mutableStateOf<Equipment?>(null) }
@@ -91,7 +101,7 @@ fun PickExercisesScreen(
     Column(Modifier.fillMaxSize()) {
         TopBar(if (onAdd == null) "종목" else "종목 추가", onBack) { IconButton(SetiveIcon.Plus, "새 종목 만들기", new) }
         Column(Modifier.padding(horizontal = Gutter)) {
-            SearchInput(query, { query = it }, "종목 이름, 영문, 줄임말")
+            SearchInput(query, { query = it }, "종목 이름, 영문, 줄임말", focus = search)
             FilterChips(listOf("전체 부위") + BodyPart.entries.map { it.label }, part?.let { it.ordinal + 1 } ?: 0, { part = BodyPart.entries.getOrNull(it - 1) })
             FilterChips(listOf("전체 기구") + Equipment.entries.map { it.label }, equipment?.let { it.ordinal + 1 } ?: 0, { equipment = Equipment.entries.getOrNull(it - 1) })
         }

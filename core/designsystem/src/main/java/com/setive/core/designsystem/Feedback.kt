@@ -109,7 +109,7 @@ fun Notice(
 fun EmptyState(
     title: String,
     body: String,
-    action: String,
+    action: String?,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
     icon: SetiveIcon? = null,
@@ -120,7 +120,7 @@ fun EmptyState(
         Txt(body, textStyle(), color = LocalColors.current.ink2)
         // 버튼이 한 줄에 안 들어가면 아래로 내림
         WrapRow(gap = 0.rem) {
-            SetiveButton(action, onAction, Modifier.padding(top = 1.rem), icon = icon)
+            if (action != null) SetiveButton(action, onAction, Modifier.padding(top = 1.rem), icon = icon)
             more()
         }
     }

@@ -28,8 +28,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.setive.core.data.HealthPhone
 import com.setive.core.designsystem.SetiveTheme
 import com.setive.core.domain.RecordFormat
+import com.setive.core.domain.health.Health
 import com.setive.core.domain.settings.TextSize
 import com.setive.core.domain.settings.ThemeChoice
 import com.setive.core.domain.timer.TimerController
@@ -42,6 +44,7 @@ import com.setive.core.domain.workout.settings
 import com.setive.core.timer.TimerAccess
 import com.setive.core.timer.TimerIntents
 import com.setive.feature.settings.BackupViewModel
+import com.setive.feature.settings.HealthActions
 import com.setive.feature.workout.PhoneActions
 import com.setive.feature.workout.WorkoutViewModel
 import dagger.hilt.android.AndroidEntryPoint
@@ -56,6 +59,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var store: RecordStore
     @Inject lateinit var library: Library
     @Inject lateinit var format: RecordFormat
+    @Inject lateinit var health: Health
 
     private val workouts: WorkoutViewModel by viewModels()
     private val backups: BackupViewModel by viewModels()
@@ -76,6 +80,9 @@ class MainActivity : ComponentActivity() {
     private val saveBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { it?.let(backups::save) }
     private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(backups::open) }
     private val pickFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { it?.let { folder -> backups.auto.turnOn(folder.toString()) } }
+
+    private val askHealth = registerForActivityResult(HealthPhone.permissionWindow()) { health.answered() }
+    private val askHealthHistory = registerForActivityResult(HealthPhone.permissionWindow()) { health.answeredHistory() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -100,6 +107,15 @@ class MainActivity : ComponentActivity() {
             openAlarmSettings = { openSettings(notification = false) },
             openSmallWindow = ::openWindow,
         )
+        val phoneHealth = HealthActions(
+            ask = { openHealth { askHealth.launch(HealthPhone.permissions) } },
+            askHistory = { openHealth { askHealthHistory.launch(HealthPhone.history) } },
+            openSettings = { openHealth { HealthPhone.openSettings(this) } },
+            getApp = {
+                openingSettings = true
+                runCatching { startActivity(HealthPhone.store(this)) }.onFailure { workouts.messages.show("Google Play를 열 수 없습니다") }
+            },
+        )
         val version = packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
         setContent {
             val state by store.state.collectAsStateWithLifecycle()
@@ -118,7 +134,7 @@ class MainActivity : ComponentActivity() {
                     val timer by controller.timer.collectAsStateWithLifecycle()
                     SmallWindow(timer, controller::now)
                 } else {
-                    saved.SaveableStateProvider("app") { SetiveScreen(workouts, backups, store, library, format, phone, ::pickBackupPlace, ::pickBackup, ::pickBackupFolder, version) }
+                    saved.SaveableStateProvider("app") { SetiveScreen(workouts, backups, store, library, format, phone, ::pickBackupPlace, ::pickBackup, ::pickBackupFolder, health, phoneHealth, version) }
                 }
             }
         }
@@ -181,6 +197,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         openingSettings = false
         readPermissions()
+        health.refresh()
         controller.refresh()
         updateWindow()
     }
@@ -260,6 +277,11 @@ class MainActivity : ComponentActivity() {
     private fun pickFile(open: () -> Unit) {
         openingSettings = true
         runCatching(open).onFailure { workouts.messages.show("파일을 고르는 앱을 열 수 없습니다") }
+    }
+
+    private fun openHealth(open: () -> Unit) {
+        openingSettings = true
+        runCatching(open).onFailure { workouts.messages.show("Health Connect를 열 수 없습니다") }
     }
 
     private fun openSettings(notification: Boolean) {

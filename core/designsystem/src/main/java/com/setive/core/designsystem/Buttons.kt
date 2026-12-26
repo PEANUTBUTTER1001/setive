@@ -103,10 +103,10 @@ fun SetiveButton(
 
 /** 목록 끝에 하나를 더하는 버튼 */
 @Composable
-fun AddButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun AddButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: SetiveIcon? = SetiveIcon.Plus) {
     SetiveButton(
         label, onClick, modifier.padding(top = 0.25.rem).outdent(end = 0.rem, start = 0.25.rem), ButtonKind.Text,
-        icon = SetiveIcon.Plus, padding = PaddingValues(start = 0.25.rem, end = 0.625.rem, top = 0.5.rem, bottom = 0.5.rem),
+        icon = icon, padding = PaddingValues(start = 0.25.rem, end = 0.625.rem, top = 0.5.rem, bottom = 0.5.rem),
     )
 }
 

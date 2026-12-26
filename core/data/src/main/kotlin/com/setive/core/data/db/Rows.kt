@@ -1,5 +1,6 @@
 package com.setive.core.data.db
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -114,6 +115,25 @@ data class SettingRow(
     val smithLb: Double?,
     val ownedLb: String,
     val lastBackupAt: Long?,
+    /** 버전 3에서 추가 */
+    @ColumnInfo(defaultValue = "1") val realWeight: Boolean,
+)
+
+/** 직접 기록한 체중. day는 2026-12-24. 버전 3에서 추가 */
+@Entity(tableName = "body_weight")
+data class BodyWeightRow(@PrimaryKey val day: String, val value: Double, val unit: String)
+
+/** 건강 데이터 연결 한 줄. 읽은 자료는 저장하지 않음. 버전 3에서 추가 */
+@Entity(tableName = "health")
+data class HealthRow(
+    @PrimaryKey val id: Int,
+    val enabled: Boolean,
+    val stepGoal: Int,
+    val remindMissed: Boolean,
+    /** 쉼표로 이은 시각 */
+    val skipped: String,
+    val since: Long?,
+    val denied: Int,
 )
 
 /** 종목의 기본 휴식. 버전 2에서 추가 */

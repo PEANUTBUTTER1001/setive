@@ -2,6 +2,11 @@ package com.setive.core.data.prototype
 
 import com.setive.core.domain.AutoBackup
 import com.setive.core.domain.AutoBackupState
+import com.setive.core.domain.health.HealthAccess
+import com.setive.core.domain.health.HealthApp
+import com.setive.core.domain.health.HealthData
+import com.setive.core.domain.health.HealthItem
+import com.setive.core.domain.health.HealthSource
 import com.setive.core.domain.timer.RestLabel
 import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerController
@@ -30,7 +35,7 @@ class MemoryRecords(records: Records, private val library: Library, problem: Loa
         return !failing
     }
 
-    override suspend fun wipe() = commit { Records() }
+    override suspend fun wipe() = commit { it.wiped() }
     override suspend fun retrySave() = commit { it }
     override suspend fun retryLoad() = false
     override fun closeProblem() = state.update { (it as RecordState.Ready).copy(problem = null) }
@@ -86,4 +91,18 @@ class MemoryTimer(private val clock: () -> Long) : TimerController {
     override fun playSound() = Unit
     override fun setAppVisible(visible: Boolean) = Unit
     override fun refresh() = Unit
+}
+
+/** 정해 둔 상태와 자료를 돌려주는 건강 데이터 */
+class MemoryHealth(var access: HealthAccess? = HealthAccess(HealthApp.Missing), var data: HealthData? = HealthData()) : HealthSource {
+    /** 마지막으로 읽은 범위 */
+    var asked: Pair<Long, Set<HealthItem>>? = null
+        private set
+
+    override suspend fun access() = access
+
+    override suspend fun read(from: Long, items: Set<HealthItem>): HealthData? {
+        asked = from to items
+        return data
+    }
 }

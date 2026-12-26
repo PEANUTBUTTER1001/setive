@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -30,10 +31,12 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
-import com.setive.core.designsystem.AddButton
+import com.setive.core.designsystem.ButtonKind
 import com.setive.core.designsystem.EmptyState
 import com.setive.core.designsystem.Fit
 import com.setive.core.designsystem.Gutter
@@ -47,16 +50,21 @@ import com.setive.core.designsystem.Rows
 import com.setive.core.designsystem.SectionTitle
 import com.setive.core.designsystem.Segment
 import com.setive.core.designsystem.Segments
+import com.setive.core.designsystem.SetiveButton
 import com.setive.core.designsystem.SetiveIcon
 import com.setive.core.designsystem.Txt
 import com.setive.core.designsystem.WrapRow
 import com.setive.core.designsystem.bleed
 import com.setive.core.designsystem.fixed
 import com.setive.core.designsystem.pick
+import com.setive.core.designsystem.outdent
 import com.setive.core.designsystem.rem
 import com.setive.core.designsystem.textStyle
 import com.setive.core.domain.exercise.BodyPart
+import com.setive.core.domain.health.DayWeight
+import com.setive.core.domain.health.ofKg
 import com.setive.core.domain.workout.Period
+import com.setive.core.domain.workout.LoadProblem
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.Span
 import com.setive.core.domain.workout.StatMetric
@@ -69,6 +77,8 @@ import com.setive.core.domain.workout.lengthText
 import com.setive.core.domain.workout.monthDay
 import com.setive.core.domain.workout.settings
 import com.setive.core.domain.workout.totalsOf
+import com.setive.core.domain.workout.WeightUnit
+import com.setive.core.domain.workout.trimmed
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.roundToInt
@@ -116,6 +126,11 @@ fun RecordsScreen(
     onHome: () -> Unit,
     /** 고른 날에 한 운동을 추가 */
     onAdd: (LocalDate) -> Unit,
+    /** 표시할 체중. 날짜순 */
+    weights: List<DayWeight>,
+    onWeigh: (LocalDate) -> Unit,
+    onWeights: () -> Unit,
+    loadNotice: @Composable (LoadProblem) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         MainTopBar("기록") {
@@ -123,7 +138,10 @@ fun RecordsScreen(
         }
         key(view.stats) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Gutter, end = Gutter, bottom = 1.5.rem)) {
-                if (view.stats) Stats(state, view, onView, today, clock, onRecord, onExercise) else Calendar(state, view, onView, today, onRecord, onHome, onAdd)
+                state.problem?.let { loadNotice(it) }
+                // 기록 파일을 열지 못하는 동안에는 기록이 없는 것처럼 보이지 않게 함
+                if (state.problem == LoadProblem.Unavailable) return@Column
+                if (view.stats) Stats(state, view, onView, today, clock, onRecord, onExercise, weights, onWeights) else Calendar(state, view, onView, today, onRecord, onHome, onAdd, weights, onWeigh)
             }
         }
     }
@@ -138,6 +156,8 @@ private fun ColumnScope.Calendar(
     onRecord: (String) -> Unit,
     onHome: () -> Unit,
     onAdd: (LocalDate) -> Unit,
+    weights: List<DayWeight>,
+    onWeigh: (LocalDate) -> Unit,
 ) {
     val colors = LocalColors.current
     val workouts = state.records.workouts
@@ -159,13 +179,35 @@ private fun ColumnScope.Calendar(
         Day(date, byDay[date].orEmpty().size, selected = date == day, today = date == today) { onView(view.copy(month = month, day = date)) }
     }
     SectionTitle(dateText(day))
+    weights.firstOrNull { it.day == day }?.let { DayFacts(it, unit) }
     val records = byDay[day].orEmpty()
     when {
         records.isNotEmpty() -> Rows(records) { workout -> RecordRow(workout, state.exercises, unit) { onRecord(workout.id) } }
         workouts.isNotEmpty() -> Txt("이날은 기록이 없습니다.", textStyle(), color = colors.ink2)
         else -> EmptyState("아직 기록이 없습니다", "운동을 끝내면 날짜에 표시됩니다.", "운동 시작하러 가기", onHome, Modifier.pullUp(1.5.rem))
     }
-    if (day <= today) AddButton("운동 추가", { onAdd(day) })
+    if (day <= today) {
+        val weighed = state.records.weights.any { it.day == day }
+        WrapRow(Modifier.fillMaxWidth().padding(top = 0.25.rem).outdent(end = 0.rem, start = 0.25.rem), gap = 0.25.rem) {
+            SetiveButton(
+                "운동 추가", { onAdd(day) }, kind = ButtonKind.Text, icon = SetiveIcon.Plus,
+                padding = PaddingValues(start = 0.25.rem, end = 0.625.rem, top = 0.5.rem, bottom = 0.5.rem),
+            )
+            SetiveButton(if (weighed) "체중 수정" else "체중 기록", { onWeigh(day) }, kind = ButtonKind.Text, icon = if (weighed) SetiveIcon.Edit else SetiveIcon.Plus)
+        }
+    }
+}
+
+/** 고른 날의 체중 */
+@Composable
+private fun DayFacts(weight: DayWeight, unit: WeightUnit) {
+    val number = textStyle(1.25, 700, number = true)
+    val text = buildAnnotatedString {
+        append("체중 ")
+        withStyle(number.toSpanStyle()) { append(trimmed(unit.ofKg(weight.kg))) }
+        append("\u200A" + unit.label)
+    }
+    Txt(text, textStyle(0.9375, lineHeight = 1.75 / 0.9375), Modifier.padding(bottom = 0.5.rem), beside = number)
 }
 
 /** 위의 내용 쪽으로 당겨 올림. 아래에 오는 내용도 함께 올라감 */

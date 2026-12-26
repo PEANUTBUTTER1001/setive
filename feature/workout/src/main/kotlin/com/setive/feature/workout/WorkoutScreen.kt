@@ -58,7 +58,6 @@ import com.setive.core.designsystem.NoteText
 import com.setive.core.designsystem.OptionRow
 import com.setive.core.designsystem.Radius
 import com.setive.core.designsystem.Rows
-import com.setive.core.designsystem.SectionTitle
 import com.setive.core.designsystem.SetiveButton
 import com.setive.core.designsystem.SetiveIcon
 import com.setive.core.designsystem.TopBar
@@ -113,6 +112,8 @@ fun WorkoutScreen(
     onSettings: () -> Unit,
     onBack: () -> Unit,
     onPickExercises: () -> Unit,
+    /** 종목 고르기를 열고 바로 검색 */
+    onSearch: () -> Unit,
     onExercise: (String) -> Unit,
     /** 저장에 실패했을 때의 안내 자리 */
     saveNotice: @Composable () -> Unit,
@@ -143,7 +144,7 @@ fun WorkoutScreen(
             if (workout.routineId != null) {
                 AddButton("종목 추가", onPickExercises)
             } else {
-                QuickPick(viewModel, state, settings.unit, today, onPickExercises)
+                QuickPick(viewModel, state, settings.unit, today, onPickExercises, onSearch)
             }
         }
     }
@@ -340,7 +341,7 @@ private fun LinkButton(label: String, icon: SetiveIcon? = null, iconColor: Color
 
 /** 운동 중에 자주 한 종목부터 바로 추가 */
 @Composable
-private fun QuickPick(viewModel: WorkoutViewModel, state: RecordState.Ready, unit: WeightUnit, today: LocalDate, onAll: () -> Unit) {
+private fun QuickPick(viewModel: WorkoutViewModel, state: RecordState.Ready, unit: WeightUnit, today: LocalDate, onAll: () -> Unit, onSearch: () -> Unit) {
     val colors = LocalColors.current
     val tiny = LocalFit.current == Fit.Tiny
     var part by rememberSaveable { mutableStateOf<BodyPart?>(null) }
@@ -348,7 +349,10 @@ private fun QuickPick(viewModel: WorkoutViewModel, state: RecordState.Ready, uni
         state.records.frequentExercises(state.exercises, part)
     }
     Column {
-        SectionTitle("종목 고르기")
+        WrapRow(Modifier.fillMaxWidth().padding(top = 1.25.rem, bottom = 0.25.rem), gap = 0.rem, spread = true) {
+            Txt("종목 고르기", textStyle(weight = 700), Modifier.semantics { heading() })
+            SetiveButton("검색", onSearch, Modifier.outdent(0.625.rem), ButtonKind.Text, icon = SetiveIcon.Search, description = "종목 검색")
+        }
         FilterChips(listOf("자주 한 종목") + BodyPart.entries.map { it.label }, part?.let { it.ordinal + 1 } ?: 0, { part = BodyPart.entries.getOrNull(it - 1) })
         Rows(list + null) { exercise ->
             if (exercise == null) return@Rows OptionRow("전체 종목", onClick = onAll)

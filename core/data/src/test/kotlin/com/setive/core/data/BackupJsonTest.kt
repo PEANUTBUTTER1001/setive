@@ -2,6 +2,8 @@ package com.setive.core.data
 
 import com.setive.core.data.prototype.PrototypeData
 import com.setive.core.domain.Backup
+import com.setive.core.domain.health.BodyWeight
+import com.setive.core.domain.health.HealthSettings
 import com.setive.core.domain.settings.Settings
 import com.setive.core.domain.settings.TextSize
 import com.setive.core.domain.settings.ThemeChoice
@@ -11,9 +13,11 @@ import com.setive.core.domain.workout.Records
 import com.setive.core.domain.workout.SetKind
 import com.setive.core.domain.workout.WeightUnit
 import java.io.File
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -51,10 +55,13 @@ class BackupJsonTest {
                     WeightUnit.Kg to PlateSetup(20.0, null, listOf(20.0, 10.0, 5.0)),
                     WeightUnit.Lb to base.plates.getValue(WeightUnit.Lb).copy(smithBar = 25.0),
                 ),
+                realWeight = false,
             ),
             backup.records.settings,
         )
         assertEquals(TimerOptions(autoWindow = true, sound = false), backup.alerts.copy(windowHintSeen = false))
+        assertEquals(18, backup.records.weights.size)
+        assertEquals(expected.weights, backup.records.weights)
     }
 
     @Test
@@ -74,6 +81,25 @@ class BackupJsonTest {
         assertEquals(empty, format.read(format.write(empty)))
         first.records.routines.forEach { assertEquals(it, format.readRoutine(format.writeRoutine(it))) }
         first.records.workouts.forEach { assertEquals(it, format.readWorkout(format.writeWorkout(it))) }
+    }
+
+    /** 체중이 없던 백업은 지금 체중을 남기고, 건강 데이터 연결은 어느 백업으로도 바뀌지 않음 */
+    @Test
+    fun restoreKeepsWhatTheFileDoesNotHave() {
+        val now = Records(
+            weights = listOf(BodyWeight(LocalDate.of(2026, 12, 1), 70.0, WeightUnit.Kg)),
+            health = HealthSettings(on = true, stepGoal = 8000, skipped = setOf(5), since = 7), lastBackupAt = 3,
+        )
+        val old = format.read(rules.getString("old"))!!
+        assertFalse(old.hasWeights)
+        assertEquals(old.records.copy(weights = now.weights, health = now.health, lastBackupAt = 3), old.restoredOver(now))
+        val new = format.read(prototype.getString("file"))!!
+        assertTrue(new.hasWeights)
+        assertEquals(new.records.copy(health = now.health, lastBackupAt = 3), new.restoredOver(now))
+        // 체중을 모두 지운 뒤의 백업은 지금 체중도 비움
+        val none = format.read(format.write(Backup(1, Records(), TimerOptions())))!!
+        assertEquals(emptyList<BodyWeight>(), none.restoredOver(now).weights)
+        assertFalse(format.write(Backup(1, now, TimerOptions())).contains("8000"))
     }
 
     /** 준비 시간이 없던 백업과 잘못된 값은 기본값 */
@@ -107,6 +133,13 @@ class BackupJsonTest {
             "날짜 없음" to { it.remove("exportedAt") },
             "운동 없음" to { it.data.remove("workouts") },
             "단위" to { it.data.getJSONObject("settings").put("unit", "st") },
+            "체중 범위" to { it.data.getJSONArray("body").getJSONObject(0).put("w", 301) },
+            "체중 날짜" to { it.data.getJSONArray("body").getJSONObject(0).put("day", "2026-2-30") },
+            "체중 날짜 형식" to { it.data.getJSONArray("body").getJSONObject(0).put("day", "어제") },
+            "날이 없는 체중" to { it.data.getJSONArray("body").getJSONObject(0).put("day", "2026-12") },
+            "체중 목록 형식" to { it.data.put("body", JSONObject.NULL) },
+            "체중 단위" to { it.data.getJSONArray("body").getJSONObject(0).put("u", "st") },
+            "같은 날 체중" to { it.data.getJSONArray("body").run { put(JSONObject(getJSONObject(0).toString())) } },
             "기본 휴식" to { it.data.getJSONObject("settings").put("rest", 0) },
             "종목 휴식" to { it.data.getJSONObject("exRest").put("e0", 99999) },
             "없는 종목의 휴식" to { it.data.getJSONObject("exRest").put("e9999", 90) },

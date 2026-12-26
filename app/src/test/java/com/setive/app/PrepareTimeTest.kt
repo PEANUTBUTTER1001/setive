@@ -61,7 +61,7 @@ class PrepareTimeTest {
 
     @Test
     fun timeIsChosenOrTypedInSettings() {
-        val scene = PrototypeScene("settings")
+        val scene = PrototypeScene("set-train")
         fun saved() = scene.timer.options.value.prepareSec
         fun choice(label: String) = rule.onNode(hasText(label) and isSelectable())
         fun open() = rule.onNodeWithText("준비 시간").performScrollTo().performClick()

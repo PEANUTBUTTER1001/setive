@@ -13,7 +13,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +25,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -57,15 +61,15 @@ enum class Document(val title: String) {
     DinishFont("DINish 라이선스"),
 }
 
-/** 도움말과 안내 문서 */
+/** 도움말과 안내 문서. [startAt]이 있으면 그 제목부터 보여 줌 */
 @Composable
-fun DocumentScreen(document: Document, onOpen: (Document) -> Unit, onClose: () -> Unit) {
+fun DocumentScreen(document: Document, onOpen: (Document) -> Unit, onClose: () -> Unit, startAt: String? = null) {
     Column(Modifier.fillMaxSize()) {
         MainTopBar(document.title) { IconButton(SetiveIcon.Close, "닫기", onClose) }
         val body = Modifier.weight(1f)
         val space = PaddingValues(start = Gutter, end = Gutter, bottom = 1.5.rem)
         when (document) {
-            Document.Help -> Chapters(HELP, dated = false, body, space)
+            Document.Help -> Chapters(HELP, dated = false, body, space, startAt)
             Document.Privacy -> Chapters(PRIVACY, dated = true, body, space)
             Document.Terms -> Chapters(TERMS, dated = true, body, space)
             Document.Licenses -> Column(body.verticalScroll(rememberScrollState()).padding(space)) { Licenses(onOpen) }
@@ -80,11 +84,19 @@ fun DocumentScreen(document: Document, onOpen: (Document) -> Unit, onClose: () -
 private class Chapter(val title: String, vararg val lines: String)
 
 @Composable
-private fun Chapters(chapters: List<Chapter>, dated: Boolean, modifier: Modifier, space: PaddingValues) {
+private fun Chapters(chapters: List<Chapter>, dated: Boolean, modifier: Modifier, space: PaddingValues, startAt: String? = null) {
     val colors = LocalColors.current
-    Column(modifier.verticalScroll(rememberScrollState()).padding(space)) {
+    val scroll = rememberScrollState()
+    var top by remember { mutableIntStateOf(0) }
+    var moved by rememberSaveable { mutableStateOf(startAt == null) }
+    LaunchedEffect(top) {
+        if (moved || top == 0) return@LaunchedEffect
+        scroll.scrollTo(top)
+        moved = true
+    }
+    Column(modifier.verticalScroll(scroll).padding(space)) {
         chapters.forEachIndexed { i, chapter ->
-            Txt(chapter.title, textStyle(1.0625, 700), Modifier.padding(top = if (i == 0) 0.25.rem else 1.5.rem, bottom = 0.375.rem).semantics { heading() })
+            Txt(chapter.title, textStyle(1.0625, 700), Modifier.onPlaced { if (chapter.title == startAt) top = it.positionInParent().y.toInt() }.padding(top = if (i == 0) 0.25.rem else 1.5.rem, bottom = 0.375.rem).semantics { heading() })
             val style = textStyle(lineHeight = 1.55)
             if (chapter.lines.size == 1) {
                 Txt(chapter.lines.single(), style)
@@ -104,7 +116,7 @@ private fun Chapters(chapters: List<Chapter>, dated: Boolean, modifier: Modifier
                 }
             }
         }
-        if (dated) Txt("시행일 2026년 12월 24일", textStyle(0.875, lineHeight = 1.55), Modifier.padding(top = 1.75.rem), color = colors.ink3)
+        if (dated) Txt("시행일 2026년 12월 26일", textStyle(0.875, lineHeight = 1.55), Modifier.padding(top = 1.75.rem), color = colors.ink3)
     }
 }
 
@@ -140,6 +152,7 @@ private val LICENSES = listOf(
     License("AndroidX Core · Activity", ANDROID, "알림과 화면을 휴대폰에 맞춥니다."),
     License("AndroidX Room", ANDROID, "운동 기록을 저장합니다."),
     License("AndroidX Lifecycle", ANDROID, "화면 상태를 유지합니다."),
+    License("AndroidX Health Connect", ANDROID, "걸음수와 워치 운동을 읽습니다."),
     License("Hilt · Dagger", "Google LLC", "앱의 부품을 연결합니다."),
     License("kotlinx.coroutines", JETBRAINS, "타이머와 저장 작업을 처리합니다."),
     License("Pretendard", "© 2021 Kil Hyung-jin", "글자에 쓰는 글꼴입니다.", Document.PretendardFont),
@@ -209,6 +222,21 @@ private val HELP = listOf(
         "잘못 남은 날짜와 시간은 기록 수정에서 바꿀 수 있습니다.",
     ),
     Chapter(
+        "체중",
+        "설정의 체중에서 체중 기록을 누르거나 캘린더에서 날짜를 골라 하루에 하나씩 기록합니다.",
+        "풀업과 딥스에는 체중을 더한 실제 중량을 함께 표시합니다. 운동한 날과 30일 안에 잰 체중으로 계산하며 볼륨과 신기록은 바뀌지 않습니다.",
+        "건강 데이터를 연결하면 Health Connect에 있는 체중도 함께 표시합니다. 같은 날에는 직접 기록한 값을 씁니다.",
+    ),
+    Chapter(
+        "건강 데이터",
+        "설정의 건강 데이터에서 워치·걸음수를 켜면 걸음수, 워치에서 한 운동, 심박수, 체중, 수면을 기록에 함께 표시합니다.",
+        "갤럭시 워치나 핏의 기록은 Samsung Health를 거쳐 들어옵니다. Samsung Health 설정의 Health Connect에서 표시할 항목을 허용해야 합니다.",
+        "새 기록이 보이지 않으면 Samsung Health 홈 화면을 아래로 당겨 워치와 맞춥니다. 처음 연결하면 표시까지 하루쯤 걸릴 수 있습니다.",
+        "워치에서 한 운동은 세트, 볼륨, 신기록에 넣지 않고, 같은 시간에 Setive로 기록한 운동은 한 번만 표시합니다.",
+        "칼로리는 워치에서도 운동을 시작한 기록에만 표시합니다.",
+        "워치에만 있는 근력 운동은 홈에서 기록 추가를 눌러 종목과 세트를 넣을 수 있습니다.",
+    ),
+    Chapter(
         "백업",
         "설정에서 자동 백업을 켜면 운동을 끝낼 때와 앱을 벗어날 때 고른 폴더에 저장합니다.",
         "폴더는 문서 안에 새로 만들어 고르는 것이 좋습니다. 다운로드 폴더는 고를 수 없는 휴대폰이 있습니다.",
@@ -227,13 +255,16 @@ private val PRIVACY = listOf(
     Chapter(
         "보관 정보",
         "운동 기록과 메모",
+        "직접 기록한 체중",
         "루틴과 직접 만든 종목",
         "앱 설정",
     ),
     Chapter(
         "연결하는 곳",
-        "연결하는 외부 서비스가 없습니다.",
-        "백업 파일은 직접 고른 곳에만 저장합니다. 파일에는 운동 기록과 메모가 들어 있습니다.",
+        "건강 데이터를 켜면 휴대폰의 Health Connect에서 걸음수, 운동, 거리, 속도, 칼로리, 최대산소섭취량, 심박수, 체중, 체지방, 수면 중 허용한 항목을 읽습니다. 기본으로 꺼져 있습니다.",
+        "읽은 건강 데이터는 화면에 표시하는 데만 쓰고 저장하거나 외부로 보내지 않습니다. 워치 기록으로 채운 운동 날짜와 시간만 운동 기록에 저장합니다.",
+        "안내를 닫거나 기록을 삭제한 워치 운동은 다시 알리지 않도록 시작 시각만 이 휴대폰에 저장합니다. 모든 기록을 삭제하면 함께 지웁니다.",
+        "백업 파일은 직접 고른 곳에만 저장합니다. 파일에는 운동 기록, 메모, 직접 기록한 체중이 들어 있습니다.",
         "자동 백업은 기본으로 꺼져 있습니다. 켜면 고른 폴더에 자동으로 저장합니다.",
     ),
     Chapter(
@@ -241,13 +272,15 @@ private val PRIVACY = listOf(
         "알림: 남은 휴식 시간과 운동 시간, 종료를 알립니다.",
         "진동: 휴식과 운동 시간의 종료를 알립니다.",
         "알람 및 리마인더: 화면이 꺼져 있어도 제시간에 알립니다.",
+        "건강 데이터: 허용한 항목만 읽습니다. 연결하기 30일보다 전의 정보는 따로 허용해야 읽습니다.",
         "허용하지 않아도 기록과 앱 안의 타이머는 쓸 수 있습니다.",
     ),
     Chapter(
         "정보 지우기",
-        "설정의 정리에서 모든 기록을 삭제합니다.",
+        "설정의 모든 기록에서 삭제를 누르면 기록과 설정을 지웁니다.",
         "앱을 삭제하면 휴대폰에 저장한 정보도 삭제됩니다.",
         "따로 저장한 백업 파일은 자동 백업 파일을 포함해 직접 삭제해야 합니다.",
+        "Health Connect에 있는 정보는 지우지 않습니다.",
     ),
 )
 
@@ -274,6 +307,7 @@ private val TERMS = listOf(
     Chapter(
         "건강",
         "통증이나 어지러움이 있으면 운동을 멈춰야 합니다.",
+        "심박수, 칼로리, 최대산소섭취량은 워치가 잰 참고값입니다.",
     ),
 )
 

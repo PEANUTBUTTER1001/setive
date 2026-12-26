@@ -1,6 +1,8 @@
 package com.setive.core.domain.workout
 
 import com.setive.core.domain.exercise.Exercise
+import com.setive.core.domain.health.BodyWeight
+import com.setive.core.domain.health.HealthSettings
 import com.setive.core.domain.settings.Settings
 import kotlinx.coroutines.flow.StateFlow
 
@@ -19,6 +21,9 @@ data class Records(
     val restByExercise: Map<String, Int> = emptyMap(),
     /** 마지막으로 백업 파일을 저장한 시각 */
     val lastBackupAt: Long? = null,
+    /** 직접 기록한 체중. 최근 날짜부터 하루에 하나 */
+    val weights: List<BodyWeight> = emptyList(),
+    val health: HealthSettings = HealthSettings(),
 ) {
     /** 루틴이나 운동에서 따로 정하지 않았을 때의 휴식 */
     fun defaultRest(exerciseId: String?) = restByExercise[exerciseId] ?: settings.restSec
@@ -35,9 +40,19 @@ data class Records(
             settings = if (settings == Settings()) found.settings else settings,
             restByExercise = found.restByExercise + restByExercise,
             lastBackupAt = listOfNotNull(lastBackupAt, found.lastBackupAt).maxOrNull(),
+            weights = (weights + found.weights).distinctBy { it.day }.latestFirst(),
+            health = (if (health == HealthSettings()) found.health else health).copy(skipped = health.skipped + found.health.skipped),
         )
     }
+
+    /** 그날의 체중을 바꾸거나 더함 */
+    fun withWeight(weight: BodyWeight) = copy(weights = (weights.filter { it.day != weight.day } + weight).latestFirst())
+
+    /** 모든 기록을 지운 뒤의 상태 */
+    fun wiped() = Records(health = health.wiped())
 }
+
+private fun List<BodyWeight>.latestFirst() = sortedByDescending { it.day }
 
 /** 운동한 순서. 시작 시각이 같으면 만든 시각이 들어 있는 번호로 정해, 나중에 추가한 운동이 뒤 */
 val workoutOrder: Comparator<Workout> = compareBy({ it.startAt }, { it.id })

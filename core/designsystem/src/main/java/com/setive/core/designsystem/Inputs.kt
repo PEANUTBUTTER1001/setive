@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -127,9 +129,9 @@ fun TextInput(
 
 /** 검색칸. 글자가 있으면 지우기 버튼이 나옴 */
 @Composable
-fun SearchInput(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+fun SearchInput(value: String, onChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, focus: FocusRequester = remember { FocusRequester() }) {
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(0.25.rem), verticalAlignment = Alignment.CenterVertically) {
-        TextInput(value, onChange, "검색", Modifier.weight(1f), placeholder, imeAction = ImeAction.Search)
+        TextInput(value, onChange, "검색", Modifier.weight(1f).focusRequester(focus), placeholder, imeAction = ImeAction.Search)
         if (value.isNotEmpty()) IconButton(SetiveIcon.Close, "검색어 지우기", { onChange("") }, Modifier.outdent(0.6875.rem))
     }
 }
@@ -195,11 +197,19 @@ fun DigitField(
     )
 }
 
-/** 두 자리 숫자 입력칸 */
+/** 숫자 입력칸. 두 자리가 아니면 [maxLength]와 [width]를 정함 */
 @Composable
-fun NumberInput(value: String, onChange: (String) -> Unit, label: String, modifier: Modifier = Modifier, onDone: () -> Unit = {}) {
+fun NumberInput(
+    value: String,
+    onChange: (String) -> Unit,
+    label: String,
+    modifier: Modifier = Modifier,
+    maxLength: Int = 2,
+    width: Dp = if (LocalFit.current == Fit.Tiny) 3.25.rem else 5.rem,
+    onDone: () -> Unit = {},
+) {
     val style = textStyle(number = true).merge(TextStyle(color = LocalColors.current.ink, textAlign = TextAlign.Center))
-    DigitField(value, onChange, label, style, 2, modifier.width(if (LocalFit.current == Fit.Tiny) 3.25.rem else 5.rem), onDone = onDone) { focused, inner ->
+    DigitField(value, onChange, label, style, maxLength, modifier.width(width), onDone = onDone) { focused, inner ->
         Box(Modifier.fieldBox(focused, false).padding(horizontal = 0.25.rem, vertical = 0.5.rem), contentAlignment = Alignment.Center) { inner() }
     }
 }
@@ -216,10 +226,13 @@ fun WeightInput(
     color: Color = LocalColors.current.ink,
     error: Boolean = false,
     placeholder: String = "–",
+    width: Dp = 6.5.rem,
+    errorText: String? = null,
+    onDone: () -> Unit = {},
 ) {
     val style = textStyle(1.25, 700, number = true).merge(TextStyle(color = color, textAlign = TextAlign.Center))
     Row(modifier, horizontalArrangement = Arrangement.spacedBy(0.5.rem), verticalAlignment = Alignment.CenterVertically) {
-        DigitField(value, onChange, label, style, maxLength, Modifier.width(6.5.rem), { it in '0'..'9' || it == '.' }, decimal = true) { focused, inner ->
+        DigitField(value, onChange, label, style, maxLength, Modifier.width(width), { it in '0'..'9' || it == '.' }, decimal = true, errorText = errorText, onDone = onDone) { focused, inner ->
             Box(Modifier.fieldBox(focused, error).padding(horizontal = 0.75.rem, vertical = 0.5.rem), contentAlignment = Alignment.Center) {
                 if (value.isEmpty()) Txt(placeholder, style, color = LocalColors.current.ink3)
                 inner()
@@ -303,9 +316,12 @@ fun ChoiceChips(labels: List<String>, selected: Set<Int>, onToggle: (Int) -> Uni
 
 class Segment(val label: String, val icon: SetiveIcon? = null, val iconColor: Color? = null, val enabled: Boolean = true)
 
-/** 옅은 홈 안에 선택지를 두고 고른 칸만 떠오르게 표시. [full]이면 폭을 채우고, [small]이면 제목 옆에 놓는 크기 */
+/**
+ * 옅은 홈 안에 선택지를 두고 고른 칸만 떠오르게 표시. [full]이면 폭을 채우고, [small]이면 제목 옆에 놓는 크기.
+ * [tight]면 폭이 거의 꽉 찰 때 다음 줄로 내림
+ */
 @Composable
-fun Segments(items: List<Segment>, selected: Int, onSelect: (Int) -> Unit, label: String, modifier: Modifier = Modifier, full: Boolean = false, small: Boolean = false) {
+fun Segments(items: List<Segment>, selected: Int, onSelect: (Int) -> Unit, label: String, modifier: Modifier = Modifier, full: Boolean = false, small: Boolean = false, tight: Boolean = false) {
     val colors = LocalColors.current
     val shape = RoundedCornerShape((Radius.medium - 3).fixed)
     val tiny = LocalFit.current == Fit.Tiny
@@ -318,6 +334,7 @@ fun Segments(items: List<Segment>, selected: Int, onSelect: (Int) -> Unit, label
             .semantics { contentDescription = label }
             .padding(0.1875.rem),
         gap = 0.125.rem,
+        tight = tight,
     ) {
         items.forEachIndexed { i, item ->
             val on = i == selected
