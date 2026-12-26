@@ -119,7 +119,7 @@ class BackupViewModel @Inject constructor(
     fun restore(backup: Backup) = work {
         // 기록 파일을 열지 못한 상태였다면 먼저 다시 엶
         if (store.ready?.problem == LoadProblem.Unavailable) store.retryLoad()
-        val done = store.commit { backup.records.copy(active = null, lastBackupAt = it.lastBackupAt) }
+        val done = store.commit(backup::restoredOver)
         sheet.value = if (done) null else BackupSheet.RestoreFailed
         if (!done) return@work
         timer.end()

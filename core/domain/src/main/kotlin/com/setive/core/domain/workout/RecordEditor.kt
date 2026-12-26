@@ -5,6 +5,8 @@ import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.RecordType
+import com.setive.core.domain.health.BodyWeight
+import java.time.LocalDate
 
 /** 저장할 수 없는 이유. 문제가 없으면 null */
 fun Routine.problem(): String? = when {
@@ -189,6 +191,22 @@ class RecordEditor(private val store: RecordStore, private val messages: Message
         messages.show("기록을 삭제했습니다") {
             store.change { all -> all.copy(workouts = (all.workouts + workout).recentFirst()) }
         }
+    }
+
+    // 체중
+
+    /** 같은 날에 다시 저장하면 바꿈. 저장하지 못하면 false */
+    suspend fun saveWeight(weight: BodyWeight): Boolean {
+        val isNew = records.weights.none { it.day == weight.day }
+        val saved = store.commit { it.withWeight(weight) }
+        if (saved) messages.show(if (isNew) "체중을 기록했습니다" else "체중을 수정했습니다")
+        return saved
+    }
+
+    fun deleteWeight(day: LocalDate) {
+        val weight = records.weights.firstOrNull { it.day == day } ?: return
+        store.change { it.copy(weights = it.weights - weight) }
+        messages.show("체중 기록을 삭제했습니다") { store.change { it.withWeight(weight) } }
     }
 
     private companion object {

@@ -11,6 +11,8 @@ import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.RecordType
+import com.setive.core.domain.health.BodyWeight
+import com.setive.core.domain.health.HealthSettings
 import com.setive.core.domain.settings.Settings
 import com.setive.core.domain.settings.TextSize
 import com.setive.core.domain.settings.ThemeChoice
@@ -30,6 +32,7 @@ import com.setive.core.domain.workout.plus
 import com.setive.core.domain.workout.startFree
 import com.setive.core.domain.workout.totals
 import java.io.File
+import java.time.LocalDate
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -420,7 +423,7 @@ class SavedRecordsTest {
     @Test
     fun firstVersionFileIsUpgraded() {
         val seed = seed()
-        firstVersion(seed)
+        oldVersion(1, seed)
         val old = database.readBytes()
         var app = App().also { it.ready() }
         assertNull(app.settle().problem)
@@ -432,10 +435,50 @@ class SavedRecordsTest {
         assertTrue(old.contentEquals(beforeUpgrade().readBytes()))
     }
 
+    /** 5단계부터 쓰던 형식. 바꿔 둔 설정이 그대로 남고 새 항목은 기본값 */
+    @Test
+    fun secondVersionFileIsUpgraded() {
+        val before = seed().copy(settings = Settings(WeightUnit.Lb, 45, theme = ThemeChoice.Dark), restByExercise = mapOf("e0" to 200), lastBackupAt = 5)
+        oldVersion(2, before)
+        val app = App().also { it.ready() }
+        assertNull(app.settle().problem)
+        assertEquals(before, app.settle().records)
+        app.store.change { it.copy(settings = it.settings.copy(realWeight = false)).withWeight(BodyWeight(LocalDate.of(2026, 12, 3), 71.4, WeightUnit.Kg)) }
+        same(app)
+    }
+
+    @Test
+    fun weightsAndHealthSettingsSurviveARestart() {
+        var app = App().also { it.ready() }
+        val editor = RecordEditor(app.store, app.messages) { clock }
+        val day = LocalDate.of(2026, 12, 3)
+        fun save(day: LocalDate, value: Double, unit: WeightUnit = WeightUnit.Kg) = assertTrue(runBlocking { editor.saveWeight(BodyWeight(day, value, unit)) })
+        save(day, 71.4)
+        assertEquals("체중을 기록했습니다", app.messages.current.value!!.text)
+        save(day.plusDays(9), 158.0, WeightUnit.Lb)
+        save(day, 71.2)
+        assertEquals("체중을 수정했습니다", app.messages.current.value!!.text)
+        val both = listOf(BodyWeight(day.plusDays(9), 158.0, WeightUnit.Lb), BodyWeight(day, 71.2, WeightUnit.Kg))
+        assertEquals(both, app.settle().records.weights)
+        editor.deleteWeight(day)
+        assertEquals(both.take(1), app.settle().records.weights)
+        app.messages.undo()
+        assertEquals(both, app.settle().records.weights)
+        val health = HealthSettings(on = true, stepGoal = 8000, remindMissed = false, skipped = setOf(3, 9), since = 77, denied = 1)
+        app.store.change { it.copy(health = health) }
+        app.settle()
+        app = same(app)
+        assertEquals(health, app.settle().records.health)
+        // 모두 지우면 체중과 목표, 닫은 안내도 사라지고 휴대폰의 권한 상태만 남음
+        assertTrue(runBlocking { app.store.wipe() })
+        assertEquals(Records(health = HealthSettings(since = 77, denied = 1)), app.settle().records)
+        same(app)
+    }
+
     @Test
     fun upgradeWaitsUntilTheOldFileCanBeKept() {
         val seed = seed()
-        firstVersion(seed)
+        oldVersion(1, seed)
         val old = database.readBytes()
         // 보관할 폴더 자리를 파일이 막고 있으면 공간이 부족할 때처럼 복사에 실패함
         val folder = beforeUpgrade().parentFile!!
@@ -451,7 +494,8 @@ class SavedRecordsTest {
 
     @Test
     fun wipeRemovesRecordsAndEveryKeptFile() {
-        firstVersion(seed())
+        oldVersion(2, seed())
+        val older = File(context.noBackupFilesDir, "before-2").apply { mkdirs() }
         var app = App().also { it.ready() }
         app.kill()
         checkpoint()
@@ -472,6 +516,7 @@ class SavedRecordsTest {
         assertEquals(Records(), app.settle().records)
         assertEquals(0, kept().size)
         assertFalse(beforeUpgrade().exists())
+        assertFalse(older.exists())
     }
 
     /** 복원 도중 저장하지 못하거나 앱이 꺼져도 지금 기록이 남음 */
@@ -492,16 +537,16 @@ class SavedRecordsTest {
         same(app)
     }
 
-    private fun beforeUpgrade() = File(context.noBackupFilesDir, "before-2/${RecordFile.NAME}")
+    private fun beforeUpgrade() = File(context.noBackupFilesDir, "before-3/${RecordFile.NAME}")
 
-    /** 저장소에 남겨 둔 버전 1의 형식으로 만든 파일 */
-    private fun firstVersion(records: Records) {
+    /** 저장소에 남겨 둔 예전 형식으로 만든 파일 */
+    private fun oldVersion(version: Int, records: Records) {
         val app = App().also { it.ready() }
         app.store.change { records }
         app.settle()
         app.kill()
         checkpoint()
-        val schema = JSONObject(File("schemas/com.setive.core.data.db.RecordDatabase/1.json").readText()).getJSONObject("database")
+        val schema = JSONObject(File("schemas/com.setive.core.data.db.RecordDatabase/$version.json").readText()).getJSONObject("database")
         val made = File(database.path + ".v1")
         SQLiteDatabase.openOrCreateDatabase(made, null).use { db ->
             db.execSQL("ATTACH DATABASE '${database.path}' AS new")
@@ -518,7 +563,7 @@ class SavedRecordsTest {
             val setup = schema.getJSONArray("setupQueries")
             for (i in 0 until setup.length()) db.execSQL(setup.getString(i))
             db.execSQL("DETACH DATABASE new")
-            db.version = 1
+            db.version = version
         }
         database.delete()
         assertTrue(made.renameTo(database))

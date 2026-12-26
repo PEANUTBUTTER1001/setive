@@ -21,6 +21,8 @@ data class Settings(
     val plates: Map<WeightUnit, PlateSetup> = WeightUnit.entries.associateWith(PlateSetup::default),
     val theme: ThemeChoice = ThemeChoice.System,
     val textSize: TextSize = TextSize.Normal,
+    /** 풀업과 딥스에 체중을 더한 실제 중량을 표시 */
+    val realWeight: Boolean = true,
 ) {
     val plateSetup get() = plates.getValue(unit)
 

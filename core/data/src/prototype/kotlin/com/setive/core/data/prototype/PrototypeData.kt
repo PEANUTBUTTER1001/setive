@@ -6,6 +6,8 @@ import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.RecordType
+import com.setive.core.domain.health.BodyWeight
+import com.setive.core.domain.health.HealthSettings
 import com.setive.core.domain.settings.Settings
 import com.setive.core.domain.settings.TextSize
 import com.setive.core.domain.settings.ThemeChoice
@@ -20,6 +22,7 @@ import com.setive.core.domain.workout.Workout
 import com.setive.core.domain.workout.WorkoutItem
 import com.setive.core.domain.workout.WorkoutSet
 import com.setive.core.domain.workout.text
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -41,6 +44,19 @@ object PrototypeData {
         settings = o.optJSONObject("settings")?.let(::settings) ?: Settings(),
         restByExercise = o.optJSONObject("exRest")?.let { rest -> rest.keys().asSequence().filter { !rest.isNull(it) }.associateWith(rest::getInt) }.orEmpty(),
         lastBackupAt = if (o.isNull("lastBackup")) null else o.getLong("lastBackup"),
+        weights = o.optJSONArray("body")?.objects().orEmpty().map(::weight).sortedByDescending { it.day },
+        health = o.optJSONObject("health")?.let(::health) ?: HealthSettings(),
+    )
+
+    /** 2026-12-3. 달과 날의 앞에 0을 붙이지 않음 */
+    fun day(text: String): LocalDate = text.split('-').map(String::toInt).let { (year, month, day) -> LocalDate.of(year, month, day) }
+
+    private fun weight(o: JSONObject) = BodyWeight(day(o.getString("day")), o.getDouble("w"), if (o.getString("u") == "lb") WeightUnit.Lb else WeightUnit.Kg)
+
+    private fun health(o: JSONObject) = HealthSettings(
+        on = o.getBoolean("on"), stepGoal = o.getInt("goal"), remindMissed = o.getBoolean("miss"),
+        skipped = o.getJSONArray("skip").let { list -> List(list.length(), list::getLong) }.toSet(),
+        since = if (o.isNull("since")) null else o.getLong("since"), denied = o.getInt("deny"),
     )
 
     private fun settings(o: JSONObject): Settings {
@@ -56,6 +72,7 @@ object PrototypeData {
             plates = mapOf(WeightUnit.Kg to plates("kg"), WeightUnit.Lb to plates("lb")),
             theme = mapOf("sys" to ThemeChoice.System, "light" to ThemeChoice.Light, "dark" to ThemeChoice.Dark).getValue(o.getString("theme")),
             textSize = TextSize.entries[o.getInt("text")],
+            realWeight = o.optBoolean("bw", true),
         )
     }
 

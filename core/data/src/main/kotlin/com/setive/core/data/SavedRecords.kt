@@ -114,7 +114,7 @@ class SavedRecords(
 
     override suspend fun wipe(): Boolean = withContext(io) {
         if (saved == null) load()
-        if (saved == null || !commit { Records() }) return@withContext false
+        if (saved == null || !commit { it.wiped() }) return@withContext false
         file.deleteKept()
         state.update { if (it is RecordState.Ready) it.copy(problem = null) else it }
         true

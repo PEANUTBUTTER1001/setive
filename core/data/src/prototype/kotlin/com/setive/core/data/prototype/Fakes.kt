@@ -30,7 +30,7 @@ class MemoryRecords(records: Records, private val library: Library, problem: Loa
         return !failing
     }
 
-    override suspend fun wipe() = commit { Records() }
+    override suspend fun wipe() = commit { it.wiped() }
     override suspend fun retrySave() = commit { it }
     override suspend fun retryLoad() = false
     override fun closeProblem() = state.update { (it as RecordState.Ready).copy(problem = null) }

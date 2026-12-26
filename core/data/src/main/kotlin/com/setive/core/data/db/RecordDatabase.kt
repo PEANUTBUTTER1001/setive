@@ -13,6 +13,8 @@ import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.RecordType
+import com.setive.core.domain.health.BodyWeight
+import com.setive.core.domain.health.HealthSettings
 import com.setive.core.domain.settings.Settings
 import com.setive.core.domain.settings.TextSize
 import com.setive.core.domain.settings.ThemeChoice
@@ -24,6 +26,7 @@ import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.Workout
 import com.setive.core.domain.workout.WorkoutItem
 import com.setive.core.domain.workout.recentFirst
+import java.time.LocalDate
 
 @Database(
     entities = [
@@ -31,6 +34,7 @@ import com.setive.core.domain.workout.recentFirst
         RoutineRow::class, RoutineItemRow::class, RoutineSetRow::class,
         WorkoutRow::class, WorkoutItemRow::class, WorkoutSetRow::class,
         SettingRow::class, ExerciseRestRow::class,
+        BodyWeightRow::class, HealthRow::class,
     ],
     version = RecordDatabase.VERSION,
 )
@@ -38,7 +42,7 @@ abstract class RecordDatabase : RoomDatabase() {
     abstract fun records(): RecordDao
 
     companion object {
-        const val VERSION = 2
+        const val VERSION = 3
 
         /** 설정을 기록과 함께 저장. 원래 있던 표는 건드리지 않음 */
         val addSettings = object : Migration(1, 2) {
@@ -49,6 +53,18 @@ abstract class RecordDatabase : RoomDatabase() {
                         "`ownedKg` TEXT NOT NULL, `barLb` REAL NOT NULL, `smithLb` REAL, `ownedLb` TEXT NOT NULL, `lastBackupAt` INTEGER, PRIMARY KEY(`id`))",
                 )
                 db.execSQL("CREATE TABLE `exercise_rest` (`exerciseId` TEXT NOT NULL, `sec` INTEGER NOT NULL, PRIMARY KEY(`exerciseId`))")
+            }
+        }
+
+        /** 체중, 실제 중량 표시, 건강 데이터 연결. 원래 있던 값은 건드리지 않음 */
+        val addWeights = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `setting` ADD COLUMN `realWeight` INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("CREATE TABLE `body_weight` (`day` TEXT NOT NULL, `value` REAL NOT NULL, `unit` TEXT NOT NULL, PRIMARY KEY(`day`))")
+                db.execSQL(
+                    "CREATE TABLE `health` (`id` INTEGER NOT NULL, `enabled` INTEGER NOT NULL, `stepGoal` INTEGER NOT NULL, `remindMissed` INTEGER NOT NULL, " +
+                        "`skipped` TEXT NOT NULL, `since` INTEGER, `denied` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+                )
             }
         }
     }
@@ -76,6 +92,8 @@ abstract class RecordDao {
             settings = setting?.let(::settings) ?: Settings(),
             restByExercise = rests().associate { it.exerciseId to it.sec },
             lastBackupAt = setting?.lastBackupAt,
+            weights = weights().map { BodyWeight(LocalDate.parse(it.day), it.value, WeightUnit.valueOf(it.unit)) },
+            health = health().firstOrNull()?.let(::health) ?: HealthSettings(),
         )
     }
 
@@ -94,6 +112,13 @@ abstract class RecordDao {
         if (saved.restByExercise != next.restByExercise) {
             deleteRests()
             addRests(next.restByExercise.map { (id, sec) -> ExerciseRestRow(id, sec) })
+        }
+        if (saved.weights != next.weights) {
+            deleteWeights()
+            addWeights(next.weights.map { BodyWeightRow(it.day.toString(), it.value, it.unit.name) })
+        }
+        if (saved.health != next.health) {
+            putHealth(next.health.let { HealthRow(0, it.on, it.stepGoal, it.remindMissed, it.skipped.joinToString(","), it.since, it.denied) })
         }
         val before = saved.all.associateBy { it.id }
         val after = next.all
@@ -144,6 +169,11 @@ abstract class RecordDao {
         ),
         theme = ThemeChoice.valueOf(row.theme),
         textSize = TextSize.valueOf(row.textSize),
+        realWeight = row.realWeight,
+    )
+
+    private fun health(row: HealthRow) = HealthSettings(
+        row.enabled, row.stepGoal, row.remindMissed, row.skipped.split(',').filter { it.isNotEmpty() }.map { it.toLong() }.toSet(), row.since, row.denied,
     )
 
     private fun String.plates() = split(',').filter { it.isNotEmpty() }.map { it.toDouble() }
@@ -153,7 +183,7 @@ abstract class RecordDao {
         val lb = it.plates.getValue(WeightUnit.Lb)
         return SettingRow(
             id = 0, it.unit.name, it.restSec, it.autoRest, it.announceBest, it.theme.name, it.textSize.name,
-            kg.bar, kg.smithBar, kg.owned.joinToString(","), lb.bar, lb.smithBar, lb.owned.joinToString(","), lastBackupAt,
+            kg.bar, kg.smithBar, kg.owned.joinToString(","), lb.bar, lb.smithBar, lb.owned.joinToString(","), lastBackupAt, it.realWeight,
         )
     }
 
@@ -162,6 +192,12 @@ abstract class RecordDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) protected abstract fun putSetting(row: SettingRow)
     @Insert protected abstract fun addRests(rows: List<ExerciseRestRow>)
     @Query("DELETE FROM exercise_rest") protected abstract fun deleteRests()
+
+    @Query("SELECT * FROM body_weight ORDER BY day DESC") protected abstract fun weights(): List<BodyWeightRow>
+    @Insert protected abstract fun addWeights(rows: List<BodyWeightRow>)
+    @Query("DELETE FROM body_weight") protected abstract fun deleteWeights()
+    @Query("SELECT * FROM health") protected abstract fun health(): List<HealthRow>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) protected abstract fun putHealth(row: HealthRow)
 
     @Query("SELECT * FROM exercise ORDER BY position") protected abstract fun exercises(): List<ExerciseRow>
     @Query("SELECT * FROM routine ORDER BY position") protected abstract fun routines(): List<RoutineRow>

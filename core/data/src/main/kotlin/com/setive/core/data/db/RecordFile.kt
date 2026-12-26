@@ -20,7 +20,7 @@ class RecordFile(private val context: Context) {
     private val kept = File(context.noBackupFilesDir, "damaged")
 
     /** 저장 형식을 바꾸기 직전의 파일 */
-    private val beforeUpgrade = File(context.noBackupFilesDir, "before-${RecordDatabase.VERSION}")
+    private val beforeUpgrade = File(context.noBackupFilesDir, BEFORE + RecordDatabase.VERSION)
 
     /** 사용자가 손상 안내를 닫으면 만들어 두는 표시 */
     private val closed = File(kept, "closed")
@@ -80,7 +80,8 @@ class RecordFile(private val context: Context) {
     /** 따로 보관한 예전 기록까지 모두 지움 */
     fun deleteKept() {
         kept.deleteRecursively()
-        beforeUpgrade.deleteRecursively()
+        // 앞선 버전에서 형식을 바꾸며 남긴 파일도 함께
+        context.noBackupFilesDir.listFiles()?.filter { it.name.startsWith(BEFORE) }?.forEach { it.deleteRecursively() }
     }
 
     fun close() {
@@ -99,7 +100,7 @@ class RecordFile(private val context: Context) {
                 SupportSQLiteOpenHelper.Configuration.builder(config.context).name(config.name).callback(Keep(config.callback)).build(),
             )
         }
-        .addMigrations(RecordDatabase.addSettings)
+        .addMigrations(RecordDatabase.addSettings, RecordDatabase.addWeights)
         .allowMainThreadQueries()
         .build()
 
@@ -115,6 +116,7 @@ class RecordFile(private val context: Context) {
     companion object {
         const val NAME = "records.db"
         private const val COPY = "records-check.db"
+        private const val BEFORE = "before-"
     }
 }
 

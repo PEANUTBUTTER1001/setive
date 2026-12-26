@@ -6,6 +6,7 @@ import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
 import com.setive.core.domain.exercise.Exercise
 import com.setive.core.domain.exercise.RecordType
+import com.setive.core.domain.health.BodyWeight
 import com.setive.core.domain.settings.Settings
 import com.setive.core.domain.settings.TextSize
 import com.setive.core.domain.settings.ThemeChoice
@@ -25,6 +26,8 @@ import com.setive.core.domain.workout.fixKinds
 import com.setive.core.domain.workout.newId
 import com.setive.core.domain.workout.plates
 import com.setive.core.domain.workout.recentFirst
+import java.time.DateTimeException
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -38,6 +41,7 @@ class BackupJson(private val builtIn: List<Exercise>) : RecordFormat {
             .put("exRest", JSONObject(records.restByExercise))
             .put("routines", records.routines.array(::json))
             .put("workouts", records.workouts.array(::json))
+            .put("body", records.weights.array(::json))
             .put("settings", json(records.settings, backup.alerts))
         return JSONObject().put("app", APP).put("version", VERSION).put("exportedAt", backup.exportedAt).put("data", data).toString()
     }
@@ -76,8 +80,10 @@ class BackupJson(private val builtIn: List<Exercise>) : RecordFormat {
                 // 정한 시간을 지운 종목은 비어 있음
                 rest.keys().asSequence().filter { !rest.isNull(it) }.associateWith { rest.getInt(it) }
             }.orEmpty().onEach { (id, sec) -> require(id in byId && sec.isRest()) },
+            weights = data.optJSONArray("body")?.objects().orEmpty().map(::weight).sortedByDescending { it.day }.also { list -> unique(list.map { "${it.day}" }) },
         )
-        Backup(file.getLong("exportedAt"), records.withOwnSetIds(), alerts(settings))
+        // 체중이 없던 때의 백업에는 항목 자체가 없음
+        Backup(file.getLong("exportedAt"), records.withOwnSetIds(), alerts(settings), hasWeights = data.has("body"))
     } catch (_: JSONException) {
         null
     } catch (_: IllegalArgumentException) {
@@ -179,11 +185,24 @@ class BackupJson(private val builtIn: List<Exercise>) : RecordFormat {
         doneAt = if (o.isNull("doneAt")) null else o.getLong("doneAt"),
     )
 
+    // 체중
+
+    private fun json(it: BodyWeight) = JSONObject().put("day", "${it.day.year}-${it.day.monthValue}-${it.day.dayOfMonth}").put("w", it.value).put("u", it.unit.label)
+
+    private fun weight(o: JSONObject): BodyWeight {
+        val (year, month, day) = o.getString("day").split('-').map { it.toInt() }
+        return try {
+            BodyWeight(LocalDate.of(year, month, day), o.getDouble("w"), unit(o.getString("u"))).also { require(it.isValid) }
+        } catch (error: DateTimeException) {
+            throw IllegalArgumentException(error)
+        }
+    }
+
     // 설정
 
     private fun json(it: Settings, alerts: TimerOptions) = JSONObject()
         .put("unit", it.unit.label).put("rest", it.restSec).put("auto", it.autoRest).put("pr", it.announceBest)
-        .put("theme", themes.getValue(it.theme)).put("text", it.textSize.ordinal)
+        .put("theme", themes.getValue(it.theme)).put("text", it.textSize.ordinal).put("bw", it.realWeight)
         .put("sound", alerts.sound).put("vib", alerts.vibration).put("pip", alerts.autoWindow).put("pipHint", alerts.windowHintSeen)
         .put("prep", alerts.prepareSec)
         .put(
@@ -206,6 +225,7 @@ class BackupJson(private val builtIn: List<Exercise>) : RecordFormat {
             plates = o.optJSONObject("plate")?.let(::plates) ?: base.plates,
             theme = themes.entries.firstOrNull { it.value == o.text("theme") }?.key ?: base.theme,
             textSize = TextSize.entries.getOrNull(o.optInt("text")) ?: base.textSize,
+            realWeight = o.optBoolean("bw", base.realWeight),
         )
     }
 
