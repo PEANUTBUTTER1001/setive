@@ -36,6 +36,7 @@ import com.setive.core.domain.timer.TimerPermissions
 import com.setive.core.domain.timer.TimerStatus
 import com.setive.core.domain.timer.durationText
 import com.setive.core.domain.workout.ExerciseDraft
+import com.setive.core.domain.workout.LoadProblem
 import com.setive.core.domain.workout.Period
 import com.setive.core.domain.workout.RecordEditor
 import com.setive.core.domain.workout.RecordState
@@ -44,6 +45,7 @@ import com.setive.core.domain.workout.StatMetric
 import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.WorkoutSession
 import com.setive.core.domain.workout.change
+import com.setive.core.domain.workout.ready
 import com.setive.core.domain.workout.settings
 import com.setive.feature.exercise.ExerciseFormScreen
 import com.setive.feature.exercise.ExerciseMenuSheet
@@ -88,7 +90,7 @@ class PrototypeScene(private val name: String) {
     private val records = state.getJSONObject("records")
     private val clock = Clock.fixed(Instant.ofEpochMilli(state.getLong("now")), ZoneId.systemDefault())
     private val library = builtInLibrary()
-    val store = MemoryRecords(PrototypeData.records(records), library)
+    val store = MemoryRecords(PrototypeData.records(records), library, LoadProblem.Unavailable.takeIf { state.optBoolean("failed") })
     val timer = MemoryTimer(clock::millis)
     private val messages = Messages()
     val viewModel = WorkoutViewModel(store, timer, messages, WorkoutSession(store, timer, messages, clock::millis), clock, SavedStateHandle())
@@ -136,9 +138,10 @@ class PrototypeScene(private val name: String) {
             store.failing = true
             store.change { it }
         }
+        if (state.optBoolean("loading")) store.state.value = RecordState.Loading
     }
 
-    val firstSet get() = store.state.value.let { it as RecordState.Ready }.records.active?.items?.firstOrNull()?.let { it.id to it.sets.first().id }
+    val firstSet get() = store.ready?.records?.active?.items?.firstOrNull()?.let { it.id to it.sets.first().id }
 
     /** 기록 탭에서 보던 자리. 프로토타입의 달은 0부터 셈 */
     private val recordsView = state.optJSONObject("calendar")?.let { c ->
@@ -249,7 +252,8 @@ class PrototypeScene(private val name: String) {
             "sheet-record-new" -> NewRecordSheet(LocalDate.of(2026, 12, 20), ready.records.routines, {}, {})
             "sheet-when", "sheet-when-error" -> WorkoutTimeSheet(record(ready), clock::millis, {}) { _, _ -> }
             "sheet-weigh", "sheet-weigh-edit", "sheet-weigh-error", "sheet-weigh-watch" -> {
-                val weights = dayWeights(ready.records.weights, health.state.value.shown(ready.records.health).weights)
+                val connected by health.state.collectAsStateWithLifecycle()
+                val weights = dayWeights(ready.records.weights, connected.shown(ready.records.health).weights)
                 val today = LocalDate.now(clock)
                 val day = PrototypeData.day(state.getJSONObject("sheet").getString("day"))
                 WeightSheet(day, ready.records.weights, weights, ready.records.settings.unit, today, editor) {}

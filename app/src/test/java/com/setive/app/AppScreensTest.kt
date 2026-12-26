@@ -147,7 +147,7 @@ abstract class AppScreenTest private constructor(private val scene: String, case
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class HomeScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
-    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("home", "home-empty", "home-active", "home-save-failed") }
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("home", "home-empty", "home-active", "home-save-failed", "home-failed", "loading") }
 }
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -212,7 +212,7 @@ class EditSheetsTest(scene: String, case: Case) : AppScreenTest(scene, case) {
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class RecordsScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
-    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("calendar", "calendar-day", "calendar-empty", "stats-day", "stats-week", "stats-month", "stats-empty") }
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("calendar", "calendar-day", "calendar-empty", "stats-day", "stats-week", "stats-month", "stats-empty", "calendar-failed", "stats-failed") }
 }
 
 @RunWith(ParameterizedRobolectricTestRunner::class)

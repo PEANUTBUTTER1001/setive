@@ -266,7 +266,7 @@ fun SetiveScreen(
     BackHandler(stack.isNotEmpty() || tab != Tab.HOME) { if (stack.isEmpty()) home() else pop() }
 
     Screen(Modifier.fillMaxSize()) {
-        val ready = state as? RecordState.Ready ?: return@Screen
+        val ready = state as? RecordState.Ready ?: return@Screen Box(Modifier.windowInsetsPadding(systemBars)) { LoadingScreen() }
         val records = ready.records
         val active = records.active
         val today = rememberToday(workouts.clock)
@@ -320,6 +320,7 @@ fun SetiveScreen(
             },
             weights, weigh,
             onWeights = { push(Route.WEIGHTS) },
+            loadNotice = loadNotice,
         )
 
         @Composable

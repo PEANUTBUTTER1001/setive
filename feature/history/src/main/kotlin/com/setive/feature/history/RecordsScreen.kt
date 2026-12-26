@@ -64,6 +64,7 @@ import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.health.DayWeight
 import com.setive.core.domain.health.ofKg
 import com.setive.core.domain.workout.Period
+import com.setive.core.domain.workout.LoadProblem
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.Span
 import com.setive.core.domain.workout.StatMetric
@@ -129,6 +130,7 @@ fun RecordsScreen(
     weights: List<DayWeight>,
     onWeigh: (LocalDate) -> Unit,
     onWeights: () -> Unit,
+    loadNotice: @Composable (LoadProblem) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         MainTopBar("기록") {
@@ -136,6 +138,9 @@ fun RecordsScreen(
         }
         key(view.stats) {
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Gutter, end = Gutter, bottom = 1.5.rem)) {
+                state.problem?.let { loadNotice(it) }
+                // 기록 파일을 열지 못하는 동안에는 기록이 없는 것처럼 보이지 않게 함
+                if (state.problem == LoadProblem.Unavailable) return@Column
                 if (view.stats) Stats(state, view, onView, today, clock, onRecord, onExercise, weights, onWeights) else Calendar(state, view, onView, today, onRecord, onHome, onAdd, weights, onWeigh)
             }
         }
