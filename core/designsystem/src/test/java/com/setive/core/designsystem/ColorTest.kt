@@ -20,7 +20,7 @@ class ColorTest {
         "rest" to { it.rest }, "on-rest" to { it.onRest }, "rest-dim" to { it.restDim }, "rest-off" to { it.restOff }, "rest-soft" to { it.restSoft },
         "prep" to { it.prepare }, "on-prep" to { it.onPrepare }, "prep-off" to { it.prepareOff },
         "danger" to { it.danger }, "on-danger" to { it.onDanger }, "danger-bg" to { it.dangerSoft }, "done" to { it.done }, "done-bg" to { it.doneSoft },
-        "tm" to { it.time }, "wt" to { it.weight }, "rp" to { it.reps }, "sun" to { it.sun }, "moon" to { it.moon }, "focus" to { it.focus }, "snk" to { it.snackIcon },
+        "tm" to { it.time }, "wt" to { it.weight }, "rp" to { it.reps }, "st" to { it.steps }, "hr" to { it.heart }, "sun" to { it.sun }, "moon" to { it.moon }, "focus" to { it.focus }, "snk" to { it.snackIcon },
         "move" to { it.muscle }, "move2" to { it.muscleHelper }, "fig" to { it.figure }, "fig2" to { it.figureFar }, "fig3" to { it.figureNear },
         "prop" to { it.prop }, "gear" to { it.gear }, "m1" to { it.map1 }, "m2" to { it.map2 }, "m3" to { it.map3 }, "m4" to { it.map4 }, "scrim" to { it.scrim },
     )

@@ -49,6 +49,7 @@ import com.setive.core.designsystem.Stat
 import com.setive.core.designsystem.TopBar
 import com.setive.core.designsystem.Txt
 import com.setive.core.designsystem.WrapRow
+import com.setive.core.designsystem.colored
 import com.setive.core.designsystem.figure.BodyMap
 import com.setive.core.designsystem.figure.MotionFigure
 import com.setive.core.designsystem.figure.figure
@@ -59,6 +60,11 @@ import com.setive.core.designsystem.rem
 import com.setive.core.designsystem.small
 import com.setive.core.designsystem.styled
 import com.setive.core.designsystem.textStyle
+import com.setive.core.domain.health.DayWeight
+import com.setive.core.domain.health.RealSet
+import com.setive.core.domain.health.bodySign
+import com.setive.core.domain.health.bodyText
+import com.setive.core.domain.health.realTop
 import com.setive.core.domain.workout.Best
 import com.setive.core.domain.workout.Exercises
 import com.setive.core.domain.workout.Gain
@@ -81,6 +87,7 @@ import com.setive.core.domain.workout.previousSets
 import com.setive.core.domain.workout.settings
 import com.setive.core.domain.workout.timeText
 import com.setive.core.domain.workout.totals
+import com.setive.core.domain.workout.trimmed
 
 /** 끝낸 운동 하나. [fresh]이면 운동을 끝낸 직후의 요약 */
 @Composable
@@ -93,6 +100,8 @@ fun RecordScreen(
     onRepeat: () -> Unit,
     onSaveRoutine: () -> Unit,
     onDeleted: () -> Unit,
+    /** 맨몸 종목의 실제 중량에 쓰는 체중. 표시하지 않으면 비어 있음 */
+    weights: List<DayWeight>,
     /** 요약에서는 홈으로 */
     onBack: () -> Unit,
 ) {
@@ -123,7 +132,7 @@ fun RecordScreen(
             }
             if (workout.note.isNotEmpty()) NoteText(workout.note, Modifier.padding(top = 0.75.rem))
             SectionTitle("종목별 기록")
-            Rows(workout.items) { item -> ItemRecord(item, exercises, unit, remember(workout, history) { previousSets(workout, item.exerciseId, history) }) }
+            Rows(workout.items) { item -> ItemRecord(item, exercises, unit, remember(workout, history) { previousSets(workout, item.exerciseId, history) }, realTop(exercises[item.exerciseId], item.sets, workout.startAt, weights)) }
             Txt("점선: 이전 운동의 같은 세트", small, color = colors.ink2)
             if (fresh && workout.routineId == null) AddButton("루틴으로 저장", onSaveRoutine)
         }
@@ -223,7 +232,7 @@ private fun GainRow(gain: Gain, unit: WeightUnit) {
 
 /** 종목 하나의 세트별 막대. 점선은 직전 같은 종목의 같은 세트 */
 @Composable
-private fun ItemRecord(item: WorkoutItem, exercises: Exercises, unit: WeightUnit, previous: List<WorkoutSet>?) {
+private fun ItemRecord(item: WorkoutItem, exercises: Exercises, unit: WeightUnit, previous: List<WorkoutSet>?, real: RealSet?) {
     val exercise = exercises[item.exerciseId]
     Column(Modifier.fillMaxWidth().padding(vertical = 1.rem)) {
         if (LocalFit.current == Fit.Tiny) {
@@ -238,6 +247,21 @@ private fun ItemRecord(item: WorkoutItem, exercises: Exercises, unit: WeightUnit
             }
         }
         SetRecordBars(item.sets, exercise.type, unit, previous)
+        if (real != null) RealWeight(real, exercise.bodySign ?: 0, unit)
         if (item.note.isNotEmpty()) NoteText(item.note, Modifier.padding(vertical = 0.25.rem))
     }
+}
+
+/** 체중 71.4kg 포함 81.4kg × 8회 */
+@Composable
+private fun RealWeight(real: RealSet, sign: Int, unit: WeightUnit) {
+    val colors = LocalColors.current
+    val how = if (sign > 0) " 포함" else if (sign < 0) "에서 보조 제외" else " 기준"
+    val text = buildAnnotatedString {
+        append("체중 ${unit.bodyText(real.body)}$how ")
+        colored(unit.bodyText(real.kg), colors.weight)
+        append(" × ")
+        colored("${trimmed(real.set.repsCount ?: 0.0)}회", colors.reps)
+    }
+    Txt(text, textStyle(0.875), Modifier.padding(top = 0.375.rem), color = colors.ink2)
 }

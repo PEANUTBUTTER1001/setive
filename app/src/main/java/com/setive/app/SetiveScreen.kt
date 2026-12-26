@@ -44,6 +44,9 @@ import com.setive.core.domain.Messages
 import com.setive.core.domain.RecordFormat
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
+import com.setive.core.domain.health.Health
+import com.setive.core.domain.health.HealthItem
+import com.setive.core.domain.health.dayWeights
 import com.setive.core.domain.workout.ExerciseDraft
 import com.setive.core.domain.workout.Library
 import com.setive.core.domain.workout.LoadProblem
@@ -71,6 +74,8 @@ import com.setive.feature.history.RecordEditScreen
 import com.setive.feature.history.RecordScreen
 import com.setive.feature.history.RecordsScreen
 import com.setive.feature.history.RecordsView
+import com.setive.feature.history.WeightScreen
+import com.setive.feature.history.WeightSheet
 import com.setive.feature.routine.RoutineEditScreen
 import com.setive.feature.routine.RoutinesScreen
 import com.setive.feature.routine.StarterRows
@@ -81,8 +86,11 @@ import com.setive.feature.settings.BackupSheets
 import com.setive.feature.settings.BackupViewModel
 import com.setive.feature.settings.Document
 import com.setive.feature.settings.DocumentScreen
+import com.setive.feature.settings.HealthActions
 import com.setive.feature.settings.PlatesScreen
 import com.setive.feature.settings.SettingsActions
+import com.setive.feature.settings.SettingsPage
+import com.setive.feature.settings.SettingsPageScreen
 import com.setive.feature.settings.SettingsScreen
 import com.setive.feature.workout.HomeScreen
 import com.setive.feature.workout.LoadNotice
@@ -132,6 +140,13 @@ private object Route {
     /** 봉과 원판. 뒤에 처음 보여 줄 단위 */
     const val PLATES = "plates:"
     const val DOCUMENT = "document:"
+
+    /** 도움말의 건강 데이터부터 */
+    const val HEALTH_HELP = "health-help"
+
+    /** 설정의 하위 화면 */
+    const val SETTINGS = "settings:"
+    const val WEIGHTS = "weights"
 }
 
 private object Tab {
@@ -163,6 +178,8 @@ fun SetiveScreen(
     onSaveBackup: () -> Unit,
     onOpenBackup: () -> Unit,
     onPickBackupFolder: () -> Unit,
+    health: Health,
+    phoneHealth: HealthActions,
     version: String,
     systemBars: WindowInsets = WindowInsets.safeDrawing,
     navigationBar: WindowInsets = WindowInsets.navigationBars,
@@ -187,8 +204,8 @@ fun SetiveScreen(
 
     var recordsView by rememberSaveable(stateSaver = RecordsView.Saver) { mutableStateOf(startRecords) }
 
-    /** 설정을 열면 알림 묶음부터 보여 줌 */
-    var toAlerts by rememberSaveable { mutableStateOf(false) }
+    /** 종목 고르기를 열면 바로 검색 */
+    var toSearch by rememberSaveable { mutableStateOf(false) }
 
     /** 저장하지 않은 내용이 있는 화면 */
     var unsaved by rememberSaveable { mutableStateOf(emptyList<String>()) }
@@ -221,8 +238,8 @@ fun SetiveScreen(
     fun leave(act: () -> Unit) = if (unsaved.isEmpty()) act() else sheets.show { close -> LeaveSheet(close, act) }
     val openAlerts = {
         leave {
-            toAlerts = true
             showTab(Tab.SETTINGS)
+            show(listOf(Route.SETTINGS + SettingsPage.Alerts.name))
         }
     }
     val openPlates = { push(Route.PLATES) }
@@ -253,6 +270,10 @@ fun SetiveScreen(
         val records = ready.records
         val active = records.active
         val today = rememberToday(workouts.clock)
+        val connected by health.state.collectAsStateWithLifecycle()
+        val watched = connected.shown(records.health)
+        val weights = remember(records.weights, watched.weights) { dayWeights(records.weights, watched.weights) }
+        val weigh = { day: LocalDate -> sheets.show { close -> WeightSheet(day, records.weights, weights, records.settings.unit, today, editor, close) } }
         val saveNotice = @Composable { if (ready.saveFailed) SaveNotice(store, messages, Modifier.padding(horizontal = Gutter, vertical = 0.25.rem)) }
         val loadNotice = @Composable { problem: LoadProblem -> LoadNotice(problem, store, messages) }
         val sides = WindowInsetsSides.Top + WindowInsetsSides.Horizontal
@@ -288,31 +309,45 @@ fun SetiveScreen(
         )
 
         @Composable
-        fun Records() = RecordsScreen(ready, recordsView, { recordsView = it }, today, workouts.clock::millis, openRecord, openExercise, home) { day ->
-            sheets.show { close ->
-                NewRecordSheet(day, records.routines, close) { routine ->
-                    // 직접 고르면 종목 고르기부터 엶
-                    show(listOfNotNull("${Route.NEW_RECORD}$day:${routine?.id.orEmpty()}", Route.PICK.takeIf { routine == null }))
+        fun Records() = RecordsScreen(ready, recordsView, { recordsView = it }, today, workouts.clock::millis, openRecord, openExercise, home,
+            onAdd = { day ->
+                sheets.show { close ->
+                    NewRecordSheet(day, records.routines, close) { routine ->
+                        // 직접 고르면 종목 고르기부터 엶
+                        show(listOfNotNull("${Route.NEW_RECORD}$day:${routine?.id.orEmpty()}", Route.PICK.takeIf { routine == null }))
+                    }
                 }
-            }
-        }
+            },
+            weights, weigh,
+            onWeights = { push(Route.WEIGHTS) },
+        )
 
         @Composable
         fun Settings() {
             val permissions by workouts.permissions.collectAsStateWithLifecycle()
             SettingsScreen(
-                ready, store, workouts.timer, permissions,
-                SettingsActions(workouts::askNotification, phone.openNotificationSettings, phone.openAlarmSettings, onSaveBackup, onOpenBackup, onPickBackupFolder),
-                backups.auto,
-                library.exercises.size, version, toAlerts,
-                onAlertsShown = { toAlerts = false },
+                ready, workouts.timer, permissions, backups.auto, health, weights, version, workouts.clock::millis,
+                onPage = { push(Route.SETTINGS + it.name) },
+                onWipe = { backups.sheet.value = BackupSheet.Wipe },
+            )
+        }
+
+        @Composable
+        fun SettingsPage(page: SettingsPage) {
+            val permissions by workouts.permissions.collectAsStateWithLifecycle()
+            SettingsPageScreen(
+                page, ready, store, workouts.timer, permissions,
+                SettingsActions(workouts::askNotification, phone.openNotificationSettings, phone.openAlarmSettings, onSaveBackup, onOpenBackup, onPickBackupFolder, phoneHealth),
+                backups.auto, health, weights, library.exercises.size, version, workouts.clock::millis,
                 onDefaultRest = {
                     store.changeSettings { settings -> settings.copy(restSec = it) }
                     workouts.pickedSec.value = null
                 },
                 onPlates = openPlates,
+                onWeight = { push(Route.WEIGHTS) },
                 onDocument = { push(Route.DOCUMENT + it.name) },
-                onWipe = { backups.sheet.value = BackupSheet.Wipe },
+                onHealthHelp = { push(Route.HEALTH_HELP) },
+                onBack = pop,
             )
         }
 
@@ -334,12 +369,14 @@ fun SetiveScreen(
             onRepeat = { workouts.request(Start.Repeat(workout.id)) },
             onSaveRoutine = { push(Route.RECORD_ROUTINE + workout.id) },
             onDeleted = pop,
+            weights = if (records.settings.realWeight) weights else emptyList(),
             onBack = if (fresh) home else pop,
         )
 
         @Composable
         fun PickExercises(onAdd: ((List<String>) -> Unit)?, part: BodyPart? = null) = PickExercisesScreen(
             ready.exercises.visible, pop, onAdd, openExercise, newExercise, part, created, onCreatedUsed = { created = null },
+            toSearch = toSearch, onSearchShown = { toSearch = false },
         )
 
         @Composable
@@ -378,6 +415,10 @@ fun SetiveScreen(
                 route == Route.WORKOUT && active != null -> WorkoutScreen(
                     workouts, ready, active, phone, openAlerts, pop,
                     onPickExercises = { push(Route.PICK) },
+                    onSearch = {
+                        toSearch = true
+                        push(Route.PICK)
+                    },
                     onExercise = openExercise,
                     saveNotice = saveNotice,
                     loadNotice = loadNotice,
@@ -393,6 +434,12 @@ fun SetiveScreen(
                     records.settings, WeightUnit.entries.firstOrNull { Route.PLATES + it.name == route } ?: records.settings.unit, store::changeSettings, pop,
                 )
                 route.startsWith(Route.DOCUMENT) -> DocumentScreen(Document.valueOf(route.removePrefix(Route.DOCUMENT)), { push(Route.DOCUMENT + it.name) }, pop)
+                route == Route.HEALTH_HELP -> DocumentScreen(Document.Help, { push(Route.DOCUMENT + it.name) }, pop, startAt = "건강 데이터")
+                route.startsWith(Route.SETTINGS) -> SettingsPage(SettingsPage.valueOf(route.removePrefix(Route.SETTINGS)))
+                route == Route.WEIGHTS -> {
+                    val reads = connected.isOn(records.health) && HealthItem.Weight in connected.access!!.items && !connected.access!!.history
+                    WeightScreen(weights, records.settings.unit, today, records.health.since?.takeIf { reads }?.let { dayOf(it) }, phoneHealth.askHistory, weigh, pop)
+                }
                 route == Route.MY_EXERCISES -> MyExercisesScreen(
                     records.customExercises, editor,
                     onNew = { newExercise(null, null, "") },
@@ -421,6 +468,8 @@ fun SetiveScreen(
                     exercise, ready, editor, today,
                     onEdit = { push(Route.EDIT_EXERCISE + exercise.id) },
                     onRecord = openRecord,
+                    weights,
+                    onWeigh = { weigh(today) },
                     onBack = pop,
                 )
                 starter != null -> StarterScreen(starter, ready.exercises, pop, openExercise) {
@@ -477,7 +526,7 @@ fun SetiveScreen(
 }
 
 /** 진행 중인 운동과 휴식을 아래에 보여 주는 화면인지 */
-private val String.hasDock get() = this == Route.MY_EXERCISES || startsWith(Route.EXERCISE) || startsWith(Route.SUMMARY) || startsWith(Route.RECORD)
+private val String.hasDock get() = this == Route.MY_EXERCISES || this == Route.WEIGHTS || startsWith(Route.SETTINGS) || startsWith(Route.EXERCISE) || startsWith(Route.SUMMARY) || startsWith(Route.RECORD)
 
 /** 화면 아래의 짧은 안내. 시간이 지나면 사라짐 */
 @Composable

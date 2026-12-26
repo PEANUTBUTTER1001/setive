@@ -83,8 +83,9 @@ object ScreenComparison {
                 val raw = layout.layoutInput.text.text.substring(start, end)
                 if (raw.isBlank()) return@mapNotNull null
                 TextLine(
-                    raw.replace(Regex("[\u200B\u2060]"), "").trim { it == ' ' },
-                    (origin.x + layout.getLineLeft(i)) / PX,
+                    raw.replace(Regex("[\u200B\u2060\u202F]"), "").trim { it == ' ' },
+                    // 들여 쓴 줄은 줄의 처음이 아니라 첫 글자부터 잼
+                    (origin.x + if (i == 0 && layout.layoutInput.style.textIndent != null) layout.getBoundingBox(start).left else layout.getLineLeft(i)) / PX,
                     (origin.x + layout.getBoundingBox(end - 1).right) / PX,
                     (origin.y + layout.getLineBaseline(i)) / PX,
                     (start until end).filter { !layout.layoutInput.text.text[it].isWhitespace() }.map { colorAt(layout, it) }

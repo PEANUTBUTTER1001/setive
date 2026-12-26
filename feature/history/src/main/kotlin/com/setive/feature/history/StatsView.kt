@@ -75,6 +75,7 @@ import com.setive.core.designsystem.figure.MotionFigure
 import com.setive.core.designsystem.figure.figure
 import com.setive.core.designsystem.figure.normalizedLoad
 import com.setive.core.designsystem.fixed
+import com.setive.core.designsystem.grow
 import com.setive.core.designsystem.of
 import com.setive.core.designsystem.outdent
 import com.setive.core.designsystem.pick
@@ -86,6 +87,8 @@ import com.setive.core.designsystem.softened
 import com.setive.core.designsystem.textStyle
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.RecordType
+import com.setive.core.domain.health.DayWeight
+import com.setive.core.domain.health.bodyText
 import com.setive.core.domain.timer.durationText
 import com.setive.core.domain.workout.PartExercise
 import com.setive.core.domain.workout.PartTotals
@@ -118,6 +121,8 @@ internal fun ColumnScope.Stats(
     clock: () -> Long,
     onRecord: (String) -> Unit,
     onExercise: (String) -> Unit,
+    weights: List<DayWeight>,
+    onWeights: () -> Unit,
 ) {
     val colors = LocalColors.current
     val workouts = state.records.workouts
@@ -217,6 +222,8 @@ internal fun ColumnScope.Stats(
         val rest = BodyPart.entries.filter { it !in now.parts }
         if (rest.isNotEmpty()) Txt("하지 않은 부위: ${rest.joinToString { it.label }}", textStyle(0.875), Modifier.padding(top = 0.5.rem), color = colors.ink2)
     }
+    SectionTitle("몸")
+    Rows(listOf(weights.lastOrNull())) { last -> LinkRow("체중", last?.let { unit.bodyText(it.kg) } ?: "기록 없음", onWeights) }
     if (now.workouts.isNotEmpty()) {
         SectionTitle("이 기간의 운동")
         Rows(now.workouts) { workout -> RecordRow(workout, state.exercises, unit) { onRecord(workout.id) } }
@@ -225,6 +232,17 @@ internal fun ColumnScope.Stats(
         "완료한 세트만 집계합니다. 워밍업은 빼고, 드롭 세트는 앞 세트와 묶어 1세트로 셉니다.\n볼륨은 중량 × 횟수 종목만 더합니다.",
         textStyle(0.8125), Modifier.padding(top = 1.rem), color = colors.ink2,
     )
+}
+
+/** 값이 길면 다음 줄로 내리는 이동 행 */
+@Composable
+private fun LinkRow(title: String, value: String, onClick: () -> Unit) {
+    val colors = LocalColors.current
+    WrapRow(Modifier.press(RectangleShape, onClick = onClick).fillMaxWidth().heightIn(min = 3.5.rem).padding(vertical = 0.5.rem), gap = 0.75.rem, lineGap = 0.rem) {
+        Txt(title, textStyle(1.0, 700, 1.35), Modifier.grow())
+        Txt(value, textStyle(), color = colors.ink2)
+        Icon(SetiveIcon.Right, colors.ink, Modifier.outdent())
+    }
 }
 
 /** 3세트 · 1,600kg · 함께 쓴 종목 */

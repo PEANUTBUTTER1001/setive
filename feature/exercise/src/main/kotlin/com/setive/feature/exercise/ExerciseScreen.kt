@@ -52,6 +52,8 @@ import com.setive.core.designsystem.rem
 import com.setive.core.designsystem.small
 import com.setive.core.designsystem.textStyle
 import com.setive.core.domain.exercise.Exercise
+import com.setive.core.domain.health.DayWeight
+import com.setive.core.domain.health.bodySign
 import com.setive.core.domain.timer.durationText
 import com.setive.core.domain.workout.LoadProblem
 import com.setive.core.domain.workout.RecordEditor
@@ -75,6 +77,9 @@ fun ExerciseScreen(
     today: LocalDate,
     onEdit: () -> Unit,
     onRecord: (String) -> Unit,
+    /** 표시할 체중. 날짜순 */
+    weights: List<DayWeight>,
+    onWeigh: () -> Unit,
     onBack: () -> Unit,
 ) {
     val colors = LocalColors.current
@@ -110,8 +115,9 @@ fun ExerciseScreen(
                 WrapRow(Modifier.fillMaxWidth().padding(top = 0.25.rem), gap = 2.rem, lineGap = 0.75.rem) {
                     tops.forEach { top -> Stat(top.label, buildAnnotatedString { append(top.number); small(top.unit, 600) }, colors.of(top.tone)) }
                 }
-                ExerciseTrend(exercise, records.workouts, unit, today)
             }
+            if (records.settings.realWeight && exercise.bodySign != null) RealWeights(exercise, past, weights, unit, onWeigh)
+            if (tops.isNotEmpty()) ExerciseTrend(exercise, records.workouts, unit, today)
             SectionTitle("지난 기록")
             if (past.isEmpty()) {
                 Txt(if (known) "이 종목의 기록이 없습니다." else "지난 기록을 불러오지 못했습니다.", textStyle(), color = colors.ink2)

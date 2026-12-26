@@ -66,6 +66,21 @@ abstract class AppScreenTest private constructor(private val scene: String, case
                 waitForIdle()
                 onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -9999f) }
             }
+            "sheet-weigh-error", "sheet-goal-error" -> {
+                val goal = scene == "sheet-goal-error"
+                onNodeWithContentDescription(if (goal) "걸음" else "체중").performTextReplacement(if (goal) "500" else "12")
+                onNodeWithText("저장").performScrollTo().performClick()
+                waitForIdle()
+                onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -9999f) }
+            }
+            "body-old", "body-watch" -> {
+                onNodeWithText("1개월").performClick()
+                waitForIdle()
+                while (scene == "body-watch" && onAllNodesWithText(THIRD_WEIGHT, substring = true).fetchSemanticsNodes().isEmpty()) {
+                    onNodeWithContentDescription("이전 기록").performClick()
+                    waitForIdle()
+                }
+            }
             "routine-error", "exform-error" -> onNodeWithText(if (scene == "routine-error") "저장" else "만들기").performClick()
             "exercise-volume" -> {
                 onNodeWithText("전체").performScrollTo().performClick()
@@ -104,7 +119,8 @@ abstract class AppScreenTest private constructor(private val scene: String, case
         val (word, width) = mapOf(
             "sheet-finish" to ("끝내시겠습니" to 320), "sheet-finish-late" to ("끝내시겠습니" to 320), "sheet-leave" to ("나가시겠습니" to 320),
             "sheet-record-delete" to ("삭제하시겠습니" to 360), "sheet-record-discard" to ("버리시겠습니" to 320),
-            "sheet-restore" to ("바꾸시겠습니" to 320), "sheet-wipe" to ("삭제하시겠습니" to 360),
+            "sheet-restore" to ("바꾸시겠습니" to 320), "sheet-wipe" to ("삭제하시겠습니" to 360), "sheet-restore-body" to ("바꾸시겠습니" to 320), "sheet-wipe-health" to ("삭제하시겠습니" to 360),
+            "sheet-health-intro" to ("표시하시겠습니" to 360),
         )[scene] ?: return emptySet()
         if (case.width != width || case.font != 200) return emptySet()
         return setOf("글자 없음: \"${word}까\"", "글자 없음: \"?\"", "남는 글자: \"$word\"", "남는 글자: \"까?\"")
@@ -123,6 +139,7 @@ abstract class AppScreenTest private constructor(private val scene: String, case
 
     companion object {
         private const val THIRD_POINT = "7월 28일 화"
+        private const val THIRD_WEIGHT = "12월 2일 수 · "
 
         fun cases(vararg scenes: String) = scenes.flatMap { scene -> ScreenTest.cases().map { arrayOf(scene, it.single()) } }
     }
@@ -210,10 +227,33 @@ class PastWorkoutScreensTest(scene: String, case: Case) : AppScreenTest(scene, c
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class SettingsScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
-    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("settings", "settings-off", "settings-empty", "plates", "plates-lb") }
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("settings", "settings-off", "settings-empty", "settings-health", "set-body", "set-body-empty", "set-view", "set-data", "set-data-failed", "set-train", "set-train-off", "set-noti", "set-noti-ask", "set-info", "plates", "plates-lb") }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class HealthSettingsTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object {
+        @JvmStatic
+        @Parameters(name = "{0}-{1}")
+        fun parameters() = cases(
+            "set-health", "set-health-on", "set-health-some", "set-health-denied", "set-health-none", "set-health-old", "set-health-no", "set-health-empty", "set-health-stop",
+            "sheet-health-intro", "sheet-goal", "sheet-goal-error",
+        )
+    }
+}
+
+@RunWith(ParameterizedRobolectricTestRunner::class)
+class WeightScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
+    companion object {
+        @JvmStatic
+        @Parameters(name = "{0}-{1}")
+        fun parameters() = cases(
+            "body", "body-empty", "body-one", "body-old", "body-watch", "sheet-weigh", "sheet-weigh-edit", "sheet-weigh-error", "sheet-weigh-watch", "exercise-real", "exercise-real-none",
+        )
+    }
 }
 
 @RunWith(ParameterizedRobolectricTestRunner::class)
 class DocumentScreensTest(scene: String, case: Case) : AppScreenTest(scene, case) {
-    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("doc-help", "doc-privacy", "doc-terms", "sheet-restore", "sheet-unreadable", "sheet-wipe") }
+    companion object { @JvmStatic @Parameters(name = "{0}-{1}") fun parameters() = cases("doc-help", "doc-privacy", "doc-terms", "sheet-restore", "sheet-restore-body", "sheet-unreadable", "sheet-wipe", "sheet-wipe-health") }
 }

@@ -104,9 +104,9 @@ fun WorkoutTimeSheet(workout: Workout, clock: () -> Long, close: () -> Unit, onS
 private fun TimeFields(label: String, hour: String, onHour: (String) -> Unit, minute: String, onMinute: (String) -> Unit, onDone: () -> Unit) {
     val fields = @Composable { input: Modifier ->
         Txt(label, textStyle(weight = 700), Modifier.width(2.5.rem))
-        NumberInput(hour, onHour, "$label 시", input, onDone)
+        NumberInput(hour, onHour, "$label 시", input, onDone = onDone)
         Txt("시", textStyle())
-        NumberInput(minute, onMinute, "$label 분", input, onDone)
+        NumberInput(minute, onMinute, "$label 분", input, onDone = onDone)
         Txt("분", textStyle())
     }
     if (LocalFit.current == Fit.Tiny) {

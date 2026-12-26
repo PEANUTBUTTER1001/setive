@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.Dp
 
 /** 프로토타입과 같은 24칸 선 그림 */
 enum class SetiveIcon(internal val path: String) {
+    Heart("M12 20C5 15 3.5 11.5 3.5 8.7A4.2 4.2 0 0 1 12 7a4.2 4.2 0 0 1 8.5 1.7C20.5 11.5 19 15 12 20z"),
     Trophy("M8 4h8v5a4 4 0 0 1 -8 0zM8 5.5H4.5a3.5 3.5 0 0 0 3.7 4M16 5.5h3.5a3.5 3.5 0 0 1 -3.7 4M12 13v4M8.5 20h7M10 17h4"),
     Plate("M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0 -16zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0 -4z"),
     DropSet("M5 5h6v5h4v5h4v4"),
