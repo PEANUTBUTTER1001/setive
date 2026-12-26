@@ -123,6 +123,7 @@ fun List<TextPart>.styled(): AnnotatedString {
                 Tone.Reps -> colored(part.text, colors.reps)
                 Tone.Time -> colored(part.text, colors.time)
                 Tone.Done -> colored(part.text, colors.done)
+                Tone.Heart -> colored(part.text, colors.heart)
             }
         }
     }

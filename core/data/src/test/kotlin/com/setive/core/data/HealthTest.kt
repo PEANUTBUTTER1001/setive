@@ -108,6 +108,30 @@ class HealthTest {
         assertEquals(HealthData(), shown)
     }
 
+    /** 권한을 거둔 뒤 읽지 못해도 거둔 정보를 계속 보여 주지 않음 */
+    @Test
+    fun withdrawnItemsAreHiddenEvenWhenTheReadFails() {
+        source.data = steps
+        allow(HealthItem.Steps, HealthItem.Exercise)
+        health.answered()
+        source.data = null
+        allow(HealthItem.Steps, HealthItem.Exercise, HealthItem.HeartRate)
+        health.refresh()
+        assertEquals(steps, shown)
+        allow(HealthItem.Exercise)
+        health.refresh()
+        assertEquals(HealthData(), shown)
+    }
+
+    /** 이어서 한 두 운동의 최대산소섭취량이 섞이지 않음 */
+    @Test
+    fun oxygenBelongsToTheWorkoutJustBefore() {
+        val minute = 60_000L
+        val runs = listOf(0L..30 * minute, 40 * minute..70 * minute)
+        assertEquals(listOf(0, 0, 1, 1, null), listOf(30, 35, 40, 130, 131).map { measuredIn(it * minute, runs) })
+        assertNull(measuredIn(-1, runs))
+    }
+
     /** 읽지 못해도 기록은 그대로이고 앞서 읽은 자료를 계속 보여 줌 */
     @Test
     fun failedReadsKeepWhatWasShown() {
@@ -133,6 +157,8 @@ class HealthTest {
     fun exerciseTypesAreGrouped() {
         assertEquals(Activity.Lift, activity(ExerciseSessionRecord.EXERCISE_TYPE_WEIGHTLIFTING))
         assertEquals(Activity.Treadmill, activity(ExerciseSessionRecord.EXERCISE_TYPE_RUNNING_TREADMILL))
+        assertEquals(Activity.Row, activity(ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE))
+        assertEquals(Activity.Stairs, activity(ExerciseSessionRecord.EXERCISE_TYPE_STAIR_CLIMBING_MACHINE))
         assertEquals(Activity.Other, activity(ExerciseSessionRecord.EXERCISE_TYPE_YOGA))
         assertEquals(10, HealthItem.entries.map { it.permission }.toSet().size)
     }

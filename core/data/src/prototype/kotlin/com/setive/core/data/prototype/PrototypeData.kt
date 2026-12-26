@@ -80,6 +80,7 @@ object PrototypeData {
                 WatchWorkout(
                     it.getString("id"), Activity.entries[activityKeys.indexOf(it.getString("type"))], it.getLong("startAt"), it.getLong("endAt"), it.getString("app"),
                     it.number("dist"), it.number("kcal")?.toInt(), it.number("hr")?.toInt(), it.number("max")?.toInt(), it.number("vo2"),
+                    it.optJSONArray("splits")?.let { list -> List(list.length(), list::getInt) }.orEmpty(),
                 )
             },
             weights = list("weights").map { WatchWeight(it.getLong("at"), it.getString("app"), it.number("v"), it.number("fat")) },
@@ -90,7 +91,7 @@ object PrototypeData {
     }
 
     private val itemKeys = listOf("steps", "ex", "dist", "speed", "kcal", "vo2", "hr", "weight", "fat", "sleep")
-    private val activityKeys = listOf("run", "tread", "walk", "bike", "swim", "lift")
+    private val activityKeys = listOf("run", "tread", "walk", "bike", "swim", "lift", "hike", "ellip", "row", "stair", "other")
 
     private fun settings(o: JSONObject): Settings {
         fun plates(unit: String) = o.getJSONObject("plate").getJSONObject(unit).let {

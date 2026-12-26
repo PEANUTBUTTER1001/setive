@@ -565,7 +565,7 @@ svg.rs{color:var(--sun)}
 .cal button u{max-width:100%}
 /* 건강 데이터 */
 .hday{flex-wrap:wrap}.hday b svg.i{width:1.125rem;height:1.125rem;margin-right:.25rem;vertical-align:-.1875rem}.hpb{flex:1 0 100%;height:.375rem;border-radius:.1875rem;background:var(--tile);overflow:hidden;margin-bottom:.625rem}.hpb i{display:block;height:100%;background:var(--st);border-radius:.1875rem}
-.hmiss{margin:.25rem 0 .875rem}.hgoal{font-size:.875rem;color:var(--ink2);margin:.25rem 0 .5rem}.hst .okst,.hgoal .okst{font-size:inherit;vertical-align:bottom}
+.hmiss{margin:.25rem 0 .875rem}.hgoal{font-size:.875rem;color:var(--ink2);margin:.25rem 0 .5rem}.hst .okst,.hgoal .okst{font-size:inherit;align-items:baseline}.hst .okst svg.i,.hgoal .okst svg.i{align-self:center}.hst.fx,.hgoal{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:.25rem}
 .h3{font-size:.9375rem;font-weight:700;margin:1.25rem 0 .5rem}
 .mixb{display:flex;gap:2px;height:.875rem;border-radius:.25rem;overflow:hidden}.mixb i{flex:0 1 0;background:var(--done)}.mixb i.b{background:var(--tm)}.lgd.mix{margin-top:.5rem;font-size:.875rem;color:var(--ink)}.lgd.mix i.b{background:var(--tm)}
 .cb{color:var(--ink)}.gc.gch{--gcol:var(--hr)}.gc.gck{--gcol:var(--st)}.gc.gcb{--gcol:var(--ink2)}
@@ -574,7 +574,7 @@ svg.rs{color:var(--sun)}
 .hreal{font-size:.875rem;margin-top:.375rem}.ms .hgi{width:6.5rem}
 .srow small.wn{color:var(--ink);font-weight:600}.srow small.wn svg.i{width:1rem;height:1rem;margin-right:.25rem;vertical-align:-.125rem;color:var(--danger)}
 .sheet.sys .opt{flex-wrap:wrap}.sheet.sys .opt .x{flex:1 1 auto}
-.hday{display:flex;align-items:center;gap:.5rem;width:100%;min-height:3rem;border-top:1px solid var(--line);margin-bottom:.25rem}.hday span{flex:1;font-size:.9375rem;color:var(--ink2)}.hday b{font-size:1.125rem;font-weight:700}.hday small{font:600 .875rem var(--txt);margin-left:.0625rem}.hday>svg.i:last-child{margin-right:-.4375rem}
+.hday{display:flex;align-items:center;gap:.5rem;width:100%;min-height:3rem;border-top:1px solid var(--line);margin-bottom:.25rem}.hday span{flex:1;font-size:.9375rem;color:var(--ink2)}.hday b{font-size:1.125rem;font-weight:700}.hday small{font:600 .875rem var(--txt);margin-left:.0625rem}.hday>svg.i{margin-right:-.4375rem}
 .hst{font-size:.9375rem;margin-bottom:.5rem}.hst b{font-size:1.25rem;font-weight:700;margin-right:.125rem}
 .hsrc{font-size:.8125rem;margin-top:.5rem}
 .kv{margin-top:.75rem;border-block:1px solid var(--edge)}.kv>div{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 1rem;padding:.625rem 0}.kv>div+div{border-top:1px solid var(--line)}.kv dt{font-size:.9375rem;color:var(--ink2)}.kv dd{font-weight:700}
@@ -2170,7 +2170,7 @@ function vStarter(p){
    S.body    직접 기록한 체중 [{day,w,u}]. 하루에 하나이며 연결하지 않아도 씀
    HC        휴대폰의 Health Connect에 있는 자료(모의). 저장하지 않고 볼 때마다 읽음 */
 const HP=[['steps','걸음수'],['ex','운동'],['dist','거리'],['speed','속도'],['kcal','칼로리'],['vo2','최대산소섭취량'],['hr','심박수'],['weight','체중'],['fat','체지방'],['sleep','수면']];
-const HT={run:'달리기',tread:'러닝머신',walk:'걷기',bike:'자전거',swim:'수영',lift:'근력 운동'};
+const HT={run:'달리기',tread:'러닝머신',walk:'걷기',bike:'자전거',swim:'수영',lift:'근력 운동',hike:'등산',ellip:'일립티컬',row:'로잉',stair:'계단 오르기',other:'기타 운동'};
 const healthOff=()=>({on:false,perm:[],since:null,deny:0,hist:false,goal:0,miss:true,skip:[]});
 const dayStart=t=>new Date(t).setHours(0,0,0,0),addDay=(t,n)=>{const d=new Date(t);return+new Date(d.getFullYear(),d.getMonth(),d.getDate()+n)};
 
@@ -2211,7 +2211,7 @@ const stepsOn=t=>{const d=dayStart(t);return can('steps')&&hHas(d)?hc().steps[dk
 const seen=s=>({...s,dist:can('dist')?s.dist:null,kcal:can('kcal')?s.kcal:null,hr:can('hr')?s.hr:null,max:can('hr')?s.max:null,vo2:can('vo2')?s.vo2:null,splits:can('speed')?s.splits:null});
 /* 짧은 쪽의 절반 이상이 겹치면 같은 운동 */
 const overlaps=(a,b)=>Math.min(a.endAt,b.endAt)-Math.max(a.startAt,b.startAt)>=Math.min(a.endAt-a.startAt,b.endAt-b.startAt)/2;
-const rich=s=>['dist','kcal','hr'].filter(k=>s[k]!=null).length,cardio=s=>s.type!=='walk'&&s.type!=='lift';
+const rich=s=>['dist','kcal','hr'].filter(k=>s[k]!=null).length,cardio=s=>!['walk','lift','other'].includes(s.type);
 /* 여러 앱이 같은 운동을 남겼으면 내용이 많은 것 하나만 */
 const uniq=L=>[...L].sort((a,b)=>rich(b)-rich(a)||(b.endAt-b.startAt)-(a.endAt-a.startAt)).reduce((R,s)=>R.some(o=>o.type===s.type&&overlaps(o,s))?R:[...R,s],[]).sort((a,b)=>a.startAt-b.startAt);
 const watchIn=(a,b)=>can('ex')?uniq(hc().L.filter(s=>s.startAt>=a&&s.startAt<b&&hHas(s.startAt)).map(seen)):[];
@@ -2315,7 +2315,7 @@ function hHome(){
     +(s?`<div class="notice hmiss"><button class="np" ${A('hShow',s.id)}><b>${dt(s.startAt)} 근력 운동 ${elK(s.endAt-s.startAt)}</b>워치에만 있는 운동입니다.</button>${btn('기록 추가','hcAdd',s.id,'t')}${ib('x','안내 닫기','hcSkip',s.startAt)}</div>`:'');
 }
 /* --- 캘린더의 고른 날 --- */
-const hSteps=t=>{const n=stepsOn(t),g=S.health.goal,b=weights(dayStart(t)).find(x=>x.day===dk(t)),L=[n===null?'':`<b class="num ck_">${cm(n)}</b>걸음`,g&&n!==null&&n>=g?`<span class="okst">${ic('check')}목표 달성</span>`:'',b?`체중 <b class="num">${kgT(b.v).replace(unit(),'')}</b>${unit()}`:''].filter(Boolean);return L.length?`<p class="hst">${L.join(' · ')}</p>`:''};
+const hSteps=t=>{const n=stepsOn(t),g=S.health.goal,ok=g&&n!==null&&n>=g,b=weights(dayStart(t)).find(x=>x.day===dk(t)),L=[n===null?'':`<b class="num ck_">${cm(n)}</b>걸음`,ok?`<span class="okst">${ic('check')}목표 달성</span>`:'',b?`체중 <b class="num">${kgT(b.v).replace(unit(),'')}</b>${unit()}`:''].filter(Boolean);return!L.length?'':ok?`<p class="hst fx"><span>${L[0]} ·</span>${L[1]}${L[2]?`<span>· ${L[2]}</span>`:''}</p>`:`<p class="hst">${L.join(' · ')}</p>`};
 /* 고른 날에 추가할 수 있는 것 */
 const dayAdd=k=>`<div class="addrow">${btn(ic('plus')+'운동 추가','recNew',undefined,'t')}${btn(ic(ownBody(k)?'edit':'plus')+(ownBody(k)?'체중 수정':'체중 기록'),'weigh',k,'t')}</div>`;
 const hRec=w=>{const o=bodyOf(w);return!o?'':`<small>${[o.hr?`평균 심박 ${C('h',o.hr)} · 최고 ${C('h',o.max)}`:'',o.kcal?cm(o.kcal)+'kcal':''].filter(Boolean).join(' · ')}</small>`};
@@ -2366,7 +2366,7 @@ function hStats(p,o){
   const xe=!can('ex')?'':hcell('유산소',R.ms?elK(R.ms):'0분',R.n?` ${R.n}회`:'','ct',Q2?df(Math.round(R.ms/6e4),Math.round(Q2.ms/6e4),v=>elK(v*6e4)):'');
   const all=R.lift+R.ms,best=can('ex')&&can('dist')?bestCardio('run').far:null;
   return`<h2 class="h2">활동</h2>${st||xe?`<dl class="stat two">${st}${xe}</dl>`:''}
-  ${st&&g&&!day?`<p class="hgoal"><span class="okst">${ic('check')}목표 달성 ${R.hit}일</span> · 하루 ${cm(g)}걸음</p>`:''}
+  ${st&&g&&!day?`<p class="hgoal"><span class="okst">${ic('check')}목표 달성 ${R.hit}일</span><span>· 하루 ${cm(g)}걸음</span></p>`:''}
   ${st?trend(p,o,r=>r.avg||0,v=>v?cm(v)+'걸음':'기록 없음',v=>v?v>=1e4?f1(Math.round(v/1e3)/10)+'만':cm(v):'',SP[p].l+' 걸음 추이','k',move):''}
   ${xe&&all?`<h3 class="h3">운동 구성</h3><div class="mixb" aria-hidden="true"><i style="flex-grow:${R.lift}"></i><i class="b" style="flex-grow:${R.ms}"></i></div><p class="lgd mix"><span><i></i>근력 ${R.lift?elK(R.lift):'0분'}</span><span><i class="b"></i>유산소 ${R.ms?elK(R.ms):'0분'}</span></p>`:''}
   <p class="muted hsrc">${[st&&!day?'하루 평균에 오늘은 넣지 않습니다.':'',xe?'유산소에 걷기는 넣지 않습니다.':''].filter(Boolean).join('<br>')}</p>
@@ -2397,7 +2397,7 @@ function vBody(p){
 }
 /* 유산소 종류별 최고 기록과 최근 운동 */
 function vCardio(p){
-  const T_=['run','tread','bike','swim'].filter(k=>bestCardio(k).L.length),k=T_.includes(p.t)?p.t:T_[0];
+  const T_=['run','tread','bike','swim','hike','ellip','row','stair'].filter(k=>bestCardio(k).L.length),k=T_.includes(p.t)?p.t:T_[0];
   if(!k)return`${bar('유산소 기록')}<div class="scroll" data-sk="cardio"><div class="empty"><b>유산소 기록이 없습니다</b><p class="muted">워치에서 달리기나 자전거를 시작하면 표시합니다.</p></div>${hRange()}</div>`;
   const R=bestCardio(k),cell=(t,s,v,c)=>s?`<div><dt>${t}</dt><dd class="${c}">${v}</dd><dd class="df">${dt(s.startAt)}</dd></div>`:'',V=R.vo2;
   return`${bar('유산소 기록')}<div class="scroll" data-sk="cardio">${chips(T_.map(x=>[x,HT[x]]),k,'cardioT')}<h2 class="h2">최고 기록</h2><dl class="stat two">${cell('최장 거리',R.far,R.far&&km(R.far.dist),'')}${cell('최장 시간',R.long,R.long&&elK(R.long.endAt-R.long.startAt),'ct')}${cell('가장 빠른 1km 평균',R.fast,R.fast&&pace(R.fast),'ct')}</dl>

@@ -20,9 +20,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -87,8 +89,12 @@ import com.setive.core.designsystem.softened
 import com.setive.core.designsystem.textStyle
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.RecordType
+import com.setive.core.domain.health.Activity
 import com.setive.core.domain.health.DayWeight
+import com.setive.core.domain.health.HealthItem
 import com.setive.core.domain.health.bodyText
+import com.setive.core.domain.health.kilometersText
+import com.setive.core.domain.health.tenths
 import com.setive.core.domain.timer.durationText
 import com.setive.core.domain.workout.PartExercise
 import com.setive.core.domain.workout.PartTotals
@@ -99,12 +105,14 @@ import com.setive.core.domain.workout.StatMetric
 import com.setive.core.domain.workout.WeightUnit
 import com.setive.core.domain.workout.grouped
 import com.setive.core.domain.workout.inSpan
+import com.setive.core.domain.workout.lengthText
 import com.setive.core.domain.workout.minutesText
 import com.setive.core.domain.workout.previousTotals
 import com.setive.core.domain.workout.settings
 import com.setive.core.domain.workout.text
 import com.setive.core.domain.workout.tone
 import com.setive.core.domain.workout.totalsOf
+import com.setive.core.domain.workout.trimmed
 import java.time.LocalDate
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -123,6 +131,7 @@ internal fun ColumnScope.Stats(
     onExercise: (String) -> Unit,
     weights: List<DayWeight>,
     onWeights: () -> Unit,
+    watch: WatchView,
 ) {
     val colors = LocalColors.current
     val workouts = state.records.workouts
@@ -222,8 +231,13 @@ internal fun ColumnScope.Stats(
         val rest = BodyPart.entries.filter { it !in now.parts }
         if (rest.isNotEmpty()) Txt("하지 않은 부위: ${rest.joinToString { it.label }}", textStyle(0.875), Modifier.padding(top = 0.5.rem), color = colors.ink2)
     }
-    SectionTitle("몸")
-    Rows(listOf(weights.lastOrNull())) { last -> LinkRow("체중", last?.let { unit.bodyText(it.kg) } ?: "기록 없음", onWeights) }
+    val weight: @Composable () -> Unit = { LinkRow("체중", weights.lastOrNull()?.let { unit.bodyText(it.kg) } ?: "기록 없음", onWeights) }
+    if (HealthItem.Steps in watch.items || HealthItem.Exercise in watch.items) {
+        ActivityStats(watch, state.records.health.stepGoal, period, back, today, shown.map { it.first }, ::select, ::change, weight)
+    } else {
+        SectionTitle("몸")
+        Rows(listOf(weight)) { it() }
+    }
     if (now.workouts.isNotEmpty()) {
         SectionTitle("이 기간의 운동")
         Rows(now.workouts) { workout -> RecordRow(workout, state.exercises, unit) { onRecord(workout.id) } }
@@ -232,6 +246,98 @@ internal fun ColumnScope.Stats(
         "완료한 세트만 집계합니다. 워밍업은 빼고, 드롭 세트는 앞 세트와 묶어 1세트로 셉니다.\n볼륨은 중량 × 횟수 종목만 더합니다.",
         textStyle(0.8125), Modifier.padding(top = 1.rem), color = colors.ink2,
     )
+}
+
+/** 걸음수와 유산소. 세트·볼륨과 섞지 않고 따로 셈 */
+@Composable
+private fun ActivityStats(
+    watch: WatchView,
+    goal: Int,
+    period: Period,
+    back: Int,
+    today: LocalDate,
+    /** 막대로 그릴 기간 */
+    shown: List<Int>,
+    onSelect: (Int) -> Unit,
+    change: (now: Long, before: Long, text: (Long) -> String) -> AnnotatedString,
+    weight: @Composable () -> Unit,
+) {
+    val colors = LocalColors.current
+    val activity = watch.activity
+    val now = remember(activity, period, back, today) { activity.totals(period.span(today, back)) }
+    val before = remember(activity, period, back) { activity.before(period, back) }
+    val hasSteps = HealthItem.Steps in watch.items
+    val hasCardio = HealthItem.Exercise in watch.items
+    val day = period == Period.Day
+    val runs = remember(activity) { activity.bests(Activity.Run) }
+    if (hasCardio) LaunchedEffect(runs) { watch.onNeed(runs.workouts) }
+
+    SectionTitle("활동")
+    val steps: @Composable () -> Unit = {
+        val average = now.steps?.toLong()
+        val past = before.steps?.toLong()
+        Stat(
+            if (day) "걸음수" else "하루 평균 걸음", AnnotatedString(average?.let(::grouped) ?: "–"), colors.steps,
+            note = if (average != null && past != null) change(average, past) { "${grouped(it)}걸음" } else null,
+        )
+    }
+    val cardio: @Composable () -> Unit = {
+        val value = buildAnnotatedString {
+            append(if (now.cardioMs > 0) lengthText(now.cardioMs) else "0분")
+            if (now.cardioCount > 0) small(" ${now.cardioCount}회", 600)
+        }
+        Stat("유산소", value, colors.time, note = before.cardioMs?.let { change(minutes(now.cardioMs), minutes(it), ::minutesText) })
+    }
+    Cells(*listOfNotNull(steps.takeIf { hasSteps }, cardio.takeIf { hasCardio }).toTypedArray(), top = 0.25.rem)
+    Spacer(Modifier.height(0.25.rem))
+    if (hasSteps && goal > 0 && !day) {
+        WrapRow(Modifier.padding(bottom = 0.5.rem).semantics(mergeDescendants = true) { }, gap = 0.25.rem, lineGap = 0.rem, baseline = true) {
+            GoalReached("목표 달성 ${now.goalDays}일", 0.875)
+            Txt("· 하루 ${grouped(goal.toLong())}걸음", textStyle(0.875), color = colors.ink2)
+        }
+    }
+    if (hasSteps) {
+        val bars = remember(activity, period, shown, today) { shown.map { it to (activity.totals(period.span(today, it)).steps ?: 0).toLong() } }
+        Trend(
+            bars.map { (at, value) -> TrendBar(value, period.tick(today, at), "${period.name(today, at)}, ${if (value > 0) "${grouped(value)}걸음" else "기록 없음"}", selected = at == back) },
+            ::shortSteps, "${period.label} 걸음 추이", colors.steps, 7.5.rem,
+        ) { onSelect(bars[it].first) }
+    }
+    if (hasCardio && now.liftMs + now.cardioMs > 0) WorkoutMix(now.liftMs, now.cardioMs)
+    val notes = listOfNotNull("하루 평균에 오늘은 넣지 않습니다.".takeIf { hasSteps && !day }, "유산소에 걷기는 넣지 않습니다.".takeIf { hasCardio })
+    if (notes.isNotEmpty()) SmallNote(notes.joinToString("\n"))
+    val best = runs.farthest?.meters?.let { "달리기 최장 ${kilometersText(it)}" }.orEmpty()
+    val links = listOfNotNull(weight, (@Composable { LinkRow("유산소 기록", best, watch.onCardio) }).takeIf { hasCardio })
+    Rows(links, Modifier.padding(top = 0.75.rem)) { it() }
+}
+
+private fun minutes(ms: Long) = (ms + 30_000) / 60_000
+
+/** 막대 위의 짧은 걸음수. 1만부터 1.2만 */
+private fun shortSteps(steps: Long) = if (steps >= 10_000) trimmed(tenths(steps / 10_000.0)) + "만" else if (steps > 0) grouped(steps) else ""
+
+/** 근력과 유산소에 쓴 시간의 비율 */
+@Composable
+private fun WorkoutMix(liftMs: Long, cardioMs: Long) {
+    val colors = LocalColors.current
+    fun text(ms: Long) = if (ms > 0) lengthText(ms) else "0분"
+    Txt("운동 구성", textStyle(0.9375, 700), Modifier.padding(top = 1.25.rem, bottom = 0.5.rem).semantics { heading() })
+    val gap = 2.fixed
+    Spacer(
+        Modifier.fillMaxWidth().height(0.875.rem).clip(RoundedCornerShape(0.25.rem)).drawBehind {
+            val width = (size.width - gap.toPx()) * liftMs / (liftMs + cardioMs)
+            drawRect(colors.done, size = Size(width, size.height))
+            drawRect(colors.time, Offset(width + gap.toPx(), 0f), Size(size.width - gap.toPx() - width, size.height))
+        },
+    )
+    WrapRow(Modifier.padding(top = 0.5.rem), gap = 1.rem, lineGap = 0.25.rem) {
+        listOf("근력 ${text(liftMs)}" to colors.done, "유산소 ${text(cardioMs)}" to colors.time).forEach { (text, color) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(0.375.rem), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.size(1.rem, 0.625.rem).background(color, RoundedCornerShape(2.fixed)))
+                Txt(text, textStyle(0.875))
+            }
+        }
+    }
 }
 
 /** 값이 길면 다음 줄로 내리는 이동 행 */
@@ -257,11 +363,14 @@ private fun PartExercise.text(unit: WeightUnit): String {
 
 /** 두 칸씩 놓고, 글씨가 아주 크면 한 칸씩 */
 @Composable
-private fun Cells(vararg cells: @Composable () -> Unit) {
+internal fun Cells(vararg cells: @Composable () -> Unit, top: Dp = 0.75.rem) {
     val columns = if (LocalFit.current == Fit.Tiny) 1 else 2
-    Column(Modifier.padding(top = 0.75.rem), Arrangement.spacedBy(1.rem)) {
+    Column(Modifier.padding(top = top), Arrangement.spacedBy(1.rem)) {
         cells.toList().chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(1.rem)) { row.forEach { Box(Modifier.weight(1f)) { it() } } }
+            Row(horizontalArrangement = Arrangement.spacedBy(1.rem)) {
+                row.forEach { Box(Modifier.weight(1f)) { it() } }
+                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
     }
 }

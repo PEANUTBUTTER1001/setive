@@ -49,9 +49,13 @@ import com.setive.core.designsystem.grow
 import com.setive.core.designsystem.rem
 import com.setive.core.designsystem.textStyle
 import com.setive.core.domain.RecordFormat
+import com.setive.core.domain.health.WatchActivity
+import com.setive.core.domain.health.WatchWorkout
+import com.setive.core.domain.timer.durationText
 import com.setive.core.domain.workout.RecordEditor
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.SetError
+import com.setive.core.domain.workout.SetField
 import com.setive.core.domain.workout.Workout
 import com.setive.core.domain.workout.WorkoutSet
 import com.setive.core.domain.workout.blankSet
@@ -86,6 +90,9 @@ fun RecordEditScreen(
     onPickExercises: () -> Unit,
     onUnsaved: (Boolean) -> Unit,
     onDeleted: () -> Unit,
+    watch: WatchActivity,
+    /** 워치에서 잰 시간을 세트에 넣은 뒤 */
+    onFilled: (String) -> Unit,
     /** 새로 저장했거나 옮긴 날 */
     onMoved: (LocalDate) -> Unit,
     /** 저장했거나 고치지 않고 나감 */
@@ -129,7 +136,7 @@ fun RecordEditScreen(
             if (draft.items.isEmpty() && isNew) {
                 empty = true
             } else if (draft.items.isEmpty()) {
-                sheets.show { close -> RecordDeleteSheet(original, state, editor, close, onDeleted) }
+                sheets.show { close -> RecordDeleteSheet(original, state, editor, close, onDeleted, watch.during(original)) }
             } else if (!saving) {
                 saving = true
                 scope.launch {
@@ -178,7 +185,18 @@ fun RecordEditScreen(
                                 )
                             }
                         }
-                        AddButton("세트", { editSets(item.id) { it.plusNext(blankSet(exercise, unit)) } })
+                        val watched = watch.fillSeconds(draft, item, exercise)
+                        WrapRow(gap = 0.rem) {
+                            if (watched != null) {
+                                val length = durationText(watched)
+                                AddButton("워치 기록 $length 넣기", {
+                                    errors = errors - item.sets.first().id
+                                    editSets(item.id) { sets -> sets.map { it.typed(SetField.Seconds, "$watched", unit) } }
+                                    onFilled("$length 넣음")
+                                }, icon = SetiveIcon.Timer)
+                            }
+                            AddButton("세트", { editSets(item.id) { it.plusNext(blankSet(exercise, unit)) } })
+                        }
                         FieldLabel("${exercise.name} 메모", Modifier.padding(top = 0.25.rem))
                         TextInput(
                             item.note, { text -> draft = draft.copy(items = draft.items.map { if (it.id == item.id) it.copy(note = text) else it }) },
@@ -216,14 +234,14 @@ fun RecordDiscardSheet(close: () -> Unit, onDiscard: () -> Unit) = ConfirmSheet(
     SheetChoice("계속 수정", ButtonKind.Text, close),
 )
 
-/** 기록을 지울지 되묻는 창. 지운 뒤에도 잠시 되돌릴 수 있음 */
+/** 기록을 지울지 되묻는 창. 지운 뒤에도 잠시 되돌릴 수 있음. 같은 때에 워치로 잰 운동([watched])은 빠뜨린 운동으로 알리지 않음 */
 @Composable
-fun RecordDeleteSheet(workout: Workout, state: RecordState.Ready, editor: RecordEditor, close: () -> Unit, onDeleted: () -> Unit) = ConfirmSheet(
+fun RecordDeleteSheet(workout: Workout, state: RecordState.Ready, editor: RecordEditor, close: () -> Unit, onDeleted: () -> Unit, watched: List<WatchWorkout> = emptyList()) = ConfirmSheet(
     "이 기록을 삭제하시겠습니까?",
     "${dateText(dayOf(workout.startAt))} ${workout.name} · ${workout.totals(state.exercises, state.records.settings.unit).sets}세트", close,
     SheetChoice("삭제", ButtonKind.Danger) {
         close()
-        editor.deleteWorkout(workout.id)
+        editor.deleteWorkout(workout.id, watched.map { it.startAt }.toSet())
         onDeleted()
     },
     SheetChoice("취소", ButtonKind.Text, close),

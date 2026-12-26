@@ -44,8 +44,11 @@ import com.setive.core.domain.Messages
 import com.setive.core.domain.RecordFormat
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
+import com.setive.core.domain.health.Activity
 import com.setive.core.domain.health.Health
 import com.setive.core.domain.health.HealthItem
+import com.setive.core.domain.health.WatchActivity
+import com.setive.core.domain.health.WatchWorkout
 import com.setive.core.domain.health.dayWeights
 import com.setive.core.domain.workout.ExerciseDraft
 import com.setive.core.domain.workout.Library
@@ -69,11 +72,15 @@ import com.setive.feature.exercise.MyExercisesScreen
 import com.setive.feature.exercise.PickExercisesScreen
 import com.setive.feature.exercise.draft
 import com.setive.feature.exercise.newExerciseDraft
+import com.setive.feature.history.AddWatchWorkoutSheet
+import com.setive.feature.history.CardioScreen
 import com.setive.feature.history.NewRecordSheet
 import com.setive.feature.history.RecordEditScreen
 import com.setive.feature.history.RecordScreen
 import com.setive.feature.history.RecordsScreen
 import com.setive.feature.history.RecordsView
+import com.setive.feature.history.WatchView
+import com.setive.feature.history.WatchWorkoutSheet
 import com.setive.feature.history.WeightScreen
 import com.setive.feature.history.WeightSheet
 import com.setive.feature.routine.RoutineEditScreen
@@ -119,7 +126,7 @@ private object Route {
     const val RECORD = "record:"
     const val EDIT_RECORD = "record-edit:"
 
-    /** 지난 운동 추가. 뒤에 날짜와, 골랐으면 루틴 */
+    /** 지난 운동 추가. 뒤에 날짜, 워치 운동이면 시작과 종료 시각, 골랐으면 루틴 */
     const val NEW_RECORD = "record-new:"
 
     /** 종목 고르기. 고른 종목은 바로 아래에 쌓인 화면으로 */
@@ -147,6 +154,9 @@ private object Route {
     /** 설정의 하위 화면 */
     const val SETTINGS = "settings:"
     const val WEIGHTS = "weights"
+
+    /** 유산소 기록. 뒤에 처음 고를 종류 */
+    const val CARDIO = "cardio:"
 }
 
 private object Tab {
@@ -274,6 +284,23 @@ fun SetiveScreen(
         val watched = connected.shown(records.health)
         val weights = remember(records.weights, watched.weights) { dayWeights(records.weights, watched.weights) }
         val weigh = { day: LocalDate -> sheets.show { close -> WeightSheet(day, records.weights, weights, records.settings.unit, today, editor, close) } }
+        // 세트를 입력할 때마다 다시 정리하지 않도록 쓰는 기록만 견줌
+        val activity = remember(watched, records.workouts, records.health, records.active?.startAt, today) { WatchActivity(watched, records, workouts.clock.millis()) }
+        val readable = if (connected.isOn(records.health)) connected.access!!.items else emptySet()
+        // 연결한 앱의 자료를 읽기 시작한 날. 모두 읽을 수 있으면 없음
+        fun readFrom(item: HealthItem) = records.health.since?.takeIf { item in readable && !connected.access!!.history }?.let { dayOf(it) }
+
+        /** [day]에 한 운동을 추가하는 화면. 직접 고르면 종목 고르기부터 엶 */
+        fun addRecord(day: LocalDate, times: String, routine: Routine?) = show(listOfNotNull("${Route.NEW_RECORD}$day$times:${routine?.id.orEmpty()}", Route.PICK.takeIf { routine == null }))
+        val addWatched = { workout: WatchWorkout ->
+            sheets.show { close -> AddWatchWorkoutSheet(workout, records.routines, close) { addRecord(dayOf(workout.startAt), "@${workout.startAt}-${workout.endAt}", it) } }
+        }
+        val openWatched = { opened: List<WatchWorkout> ->
+            health.need(opened)
+            opened.singleOrNull()?.let { health.needSplits(it.id) }
+            sheets.show { close -> OpenedWatchWorkouts(opened, health, store, workouts.clock::millis, close, addWatched) }
+        }
+        val watch = WatchView(activity, readable, health::need, openWatched) { push(Route.CARDIO) }
         val saveNotice = @Composable { if (ready.saveFailed) SaveNotice(store, messages, Modifier.padding(horizontal = Gutter, vertical = 0.25.rem)) }
         val loadNotice = @Composable { problem: LoadProblem -> LoadNotice(problem, store, messages) }
         val sides = WindowInsetsSides.Top + WindowInsetsSides.Horizontal
@@ -294,6 +321,14 @@ fun SetiveScreen(
             onRoutine = { push(Route.EDIT_ROUTINE + it) },
             onRecords = { showTab(Tab.RECORDS) },
             onRecord = openRecord,
+            activity = activity,
+            onToday = {
+                recordsView = recordsView.ofDay(today).copy(stats = false)
+                showTab(Tab.RECORDS)
+            },
+            onMissed = { openWatched(listOf(it)) },
+            onAddMissed = addWatched,
+            onSkipMissed = { health.skip(it.startAt) },
         )
 
         @Composable
@@ -312,14 +347,12 @@ fun SetiveScreen(
         fun Records() = RecordsScreen(ready, recordsView, { recordsView = it }, today, workouts.clock::millis, openRecord, openExercise, home,
             onAdd = { day ->
                 sheets.show { close ->
-                    NewRecordSheet(day, records.routines, close) { routine ->
-                        // 직접 고르면 종목 고르기부터 엶
-                        show(listOfNotNull("${Route.NEW_RECORD}$day:${routine?.id.orEmpty()}", Route.PICK.takeIf { routine == null }))
-                    }
+                    NewRecordSheet(day, records.routines, close) { addRecord(day, "", it) }
                 }
             },
             weights, weigh,
             onWeights = { push(Route.WEIGHTS) },
+            watch = watch,
             loadNotice = loadNotice,
         )
 
@@ -359,6 +392,8 @@ fun SetiveScreen(
             onPickExercises = { push(Route.PICK) },
             onUnsaved = markUnsaved,
             onDeleted = { show(stack.dropLast(2)) },
+            watch = activity,
+            onFilled = { messages.show(it) },
             onMoved = { recordsView = recordsView.ofDay(it) },
             onBack = pop,
         )
@@ -371,6 +406,7 @@ fun SetiveScreen(
             onSaveRoutine = { push(Route.RECORD_ROUTINE + workout.id) },
             onDeleted = pop,
             weights = if (records.settings.realWeight) weights else emptyList(),
+            watch = watch,
             onBack = if (fresh) home else pop,
         )
 
@@ -437,10 +473,10 @@ fun SetiveScreen(
                 route.startsWith(Route.DOCUMENT) -> DocumentScreen(Document.valueOf(route.removePrefix(Route.DOCUMENT)), { push(Route.DOCUMENT + it.name) }, pop)
                 route == Route.HEALTH_HELP -> DocumentScreen(Document.Help, { push(Route.DOCUMENT + it.name) }, pop, startAt = "건강 데이터")
                 route.startsWith(Route.SETTINGS) -> SettingsPage(SettingsPage.valueOf(route.removePrefix(Route.SETTINGS)))
-                route == Route.WEIGHTS -> {
-                    val reads = connected.isOn(records.health) && HealthItem.Weight in connected.access!!.items && !connected.access!!.history
-                    WeightScreen(weights, records.settings.unit, today, records.health.since?.takeIf { reads }?.let { dayOf(it) }, phoneHealth.askHistory, weigh, pop)
-                }
+                route == Route.WEIGHTS -> WeightScreen(weights, records.settings.unit, today, readFrom(HealthItem.Weight), phoneHealth.askHistory, weigh, pop)
+                route.startsWith(Route.CARDIO) -> CardioScreen(
+                    watch, Activity.entries.firstOrNull { Route.CARDIO + it.name == route }, readFrom(HealthItem.Exercise), phoneHealth.askHistory, pop,
+                )
                 route == Route.MY_EXERCISES -> MyExercisesScreen(
                     records.customExercises, editor,
                     onNew = { newExercise(null, null, "") },
@@ -458,9 +494,12 @@ fun SetiveScreen(
                 route == Route.NEW_ROUTINE -> EditRoutine(remember { Routine(newId(), "", emptyList()) }, isNew = true)
                 routine != null -> EditRoutine(routine, isNew = false)
                 route.startsWith(Route.NEW_RECORD) -> {
-                    val (day, id) = route.removePrefix(Route.NEW_RECORD).split(':', limit = 2)
+                    val (whenever, id) = route.removePrefix(Route.NEW_RECORD).split(':', limit = 2)
                     val start = remember {
-                        pastWorkout(LocalDate.parse(day), records.routines.firstOrNull { it.id == id }, records.workouts, ready.exercises, records.settings.unit, workouts.clock.millis())
+                        pastWorkout(
+                            LocalDate.parse(whenever.substringBefore('@')), records.routines.firstOrNull { it.id == id }, records.workouts, ready.exercises, records.settings.unit, workouts.clock.millis(),
+                            times = whenever.substringAfter('@', "").split('-').mapNotNull(String::toLongOrNull).zipWithNext().firstOrNull(),
+                        )
                     }
                     EditRecord(start, isNew = true)
                 }
@@ -527,7 +566,17 @@ fun SetiveScreen(
 }
 
 /** 진행 중인 운동과 휴식을 아래에 보여 주는 화면인지 */
-private val String.hasDock get() = this == Route.MY_EXERCISES || this == Route.WEIGHTS || startsWith(Route.SETTINGS) || startsWith(Route.EXERCISE) || startsWith(Route.SUMMARY) || startsWith(Route.RECORD)
+private val String.hasDock get() = this == Route.MY_EXERCISES || this == Route.WEIGHTS || startsWith(Route.CARDIO) || startsWith(Route.SETTINGS) || startsWith(Route.EXERCISE) || startsWith(Route.SUMMARY) || startsWith(Route.RECORD)
+
+/** 창을 연 뒤에 읽은 거리와 심박도 보이도록 그때그때의 값을 씀 */
+@Composable
+private fun OpenedWatchWorkouts(opened: List<WatchWorkout>, health: Health, store: RecordStore, clock: () -> Long, close: () -> Unit, onAdd: (WatchWorkout) -> Unit) {
+    val connected by health.state.collectAsStateWithLifecycle()
+    val now = opened.map { old -> connected.data.workouts.firstOrNull { it.id == old.id } ?: old }
+    val lift = now.singleOrNull()?.takeIf { it.type == Activity.Lift }
+    val missing = lift != null && remember(lift.id) { store.ready?.records?.let { records -> WatchActivity(connected.data, records, clock()).others.any { it.id == lift.id } } == true }
+    WatchWorkoutSheet(now, close, onAdd = if (lift != null && missing) ({ onAdd(lift) }) else null)
+}
 
 /** 화면 아래의 짧은 안내. 시간이 지나면 사라짐 */
 @Composable

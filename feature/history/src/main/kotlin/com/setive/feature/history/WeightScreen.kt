@@ -73,7 +73,6 @@ fun WeightScreen(
     onWeigh: (LocalDate) -> Unit,
     onBack: () -> Unit,
 ) {
-    val colors = LocalColors.current
     Column(Modifier.fillMaxSize()) {
         TopBar("체중", onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Gutter, end = Gutter, bottom = 1.5.rem)) {
@@ -86,10 +85,7 @@ fun WeightScreen(
                 val recent = remember(weights) { weights.asReversed().let { all -> all.mapIndexed { i, it -> it to all.getOrNull(i + 1) } } }
                 Rows(recent.take(count)) { (weight, before) -> WeightRow(weight, before, unit) { onWeigh(weight.day) } }
                 if (recent.size > count) AddButton("더 보기", { count += MORE_ROWS }, icon = SetiveIcon.Down)
-                if (readFrom != null) {
-                    Txt("${monthDay(readFrom)}부터 표시합니다.", textStyle(0.8125), Modifier.padding(top = 0.5.rem), color = colors.ink2)
-                    AddButton("이전 기록도 보기", onReadAll, icon = null)
-                }
+                if (readFrom != null) EarlierData(readFrom, onReadAll)
             }
         }
         ActionBar { SetiveButton("체중 기록", { onWeigh(today) }, Modifier.weight(1f)) }

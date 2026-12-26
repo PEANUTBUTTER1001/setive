@@ -1,13 +1,13 @@
 # 프로토타입 대조: 건강 데이터·체중·계층형 설정
 
-- 결론: 구현 진행 중. 182개 가운데 일치 135, 승인된 차이 7, 불일치 3, 미구현 23, 미확인 14
-- 계층형 설정, 체중, 건강 데이터 연결, 불러오기 화면까지 구현. 홈·기록·통계의 건강 데이터 표시는 핏3 데이터가 들어오는지 확인한 뒤 진행
+- 결론: 구현 진행 중. 182개 가운데 일치 149, 승인된 차이 7, 불일치 3, 미구현 8, 미확인 15
+- 계층형 설정, 체중, 건강 데이터 연결, 불러오기 화면까지 구현. 걸음수와 워치 운동 표시(홈·캘린더·통계·유산소)까지 구현. 기록의 심박·칼로리·수면은 다음 단계
 
 ## 1. 기준 및 범위
 
 | 항목 | 내용 |
 |---|---|
-| 기준 원본 | `outputs/setive-prototype.html` · 2,294,655바이트 · SHA-256 `f028514d1a7029954793f18983a9f233bbea2f59997349031d0146834b1d0fdf`. 확정본에서 P1~P3만 고친 파일 |
+| 기준 원본 | `outputs/setive-prototype.html` · 2,295,024바이트 · SHA-256 `9449df828d83028b8b38e04bb3e4f82ceb26deeb95ae37e131dd26e1934ca4a2`. 확정본에서 P1~P3을 고치고, 등산·일립티컬·로잉·계단 오르기 이름, 목표를 채운 줄의 줄바꿈, 홈 화살표 정렬을 더한 파일 |
 | 확정 근거 | 2026-12-26 사용자 “setive-prototype.html 확정”, P1~P3 수정은 Q3 승인 |
 | 직전 기준 | `prototype/baseline/setive-prototype-v1.5.html`. 앱 시험의 기준 그림은 새 기준 원본으로 다시 만듦 |
 | 대상 | Setive Android 앱 1.0.0, 브랜치 `feat/health-data`. 최저 Android 8, 대상 API 37 |
@@ -334,20 +334,20 @@
 
 | 영역 | 일치 | 승인된 차이 | 불일치 | 미구현 | 미확인 |
 |---|---|---|---|---|---|
-| 홈 | 6 | 0 | 0 | 4 | 0 |
+| 홈 | 9 | 0 | 0 | 0 | 1 |
 | 루틴 | 9 | 0 | 0 | 0 | 0 |
 | 운동·운동 창 | 27 | 3 | 0 | 0 | 3 |
 | 타이머·알림·작은 창 | 8 | 0 | 0 | 0 | 2 |
 | 종목 | 21 | 0 | 0 | 0 | 2 |
-| 캘린더·통계 | 7 | 0 | 0 | 5 | 1 |
-| 기록·심박 | 11 | 2 | 0 | 8 | 1 |
-| 워치 운동·유산소 | 0 | 0 | 0 | 6 | 0 |
+| 캘린더·통계 | 11 | 0 | 0 | 1 | 1 |
+| 기록·심박 | 12 | 2 | 0 | 7 | 1 |
+| 워치 운동·유산소 | 6 | 0 | 0 | 0 | 0 |
 | 체중 | 10 | 0 | 0 | 0 | 0 |
 | 설정 | 16 | 0 | 0 | 0 | 0 |
 | 건강 데이터 연결 | 10 | 0 | 1 | 0 | 3 |
 | 백업·문서 | 4 | 2 | 2 | 0 | 2 |
 | 공통 | 6 | 0 | 0 | 0 | 0 |
-| **합계** | **135** | **7** | **3** | **23** | **14** |
+| **합계** | **149** | **7** | **3** | **8** | **15** |
 
 ### 홈
 
@@ -359,10 +359,10 @@
 | HOME-04 저장 공간 부족 | 일치 | feature/workout/…/workout/Notices.kt | 장면 `home-save-failed` · `HomeScreensTest`. 1px 이하 차이: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | HOME-05 시간형 세트 재는 중 | 일치 | feature/workout/…/workout/HomeScreen.kt, feature/workout/…/workout/RestDock.kt | 장면 `home-timing` · `HomeScreensTest`. 1px 이하 차이: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | HOME-06 시간형 세트 준비 중 | 일치 | feature/workout/…/workout/HomeScreen.kt, feature/workout/…/workout/RestDock.kt | 장면 `home-timing-ready` · `HomeScreensTest`. 1px 이하 차이: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
-| HOME-07 오늘 걸음수: 목표 없음 | 미구현 | feature/workout/…/workout/HomeScreen.kt | 핏3 데이터 확인 뒤 구현(Q6) |
-| HOME-08 오늘 걸음수: 목표 미달 | 미구현 | feature/workout/…/workout/HomeScreen.kt | 핏3 데이터 확인 뒤 구현(Q6) |
-| HOME-09 오늘 걸음수: 목표 달성 | 미구현 | feature/workout/…/workout/HomeScreen.kt | 핏3 데이터 확인 뒤 구현(Q6) |
-| HOME-10 빠뜨린 운동 안내 | 미구현 | feature/workout/…/workout/HomeScreen.kt, feature/workout/…/workout/Notices.kt | 핏3 데이터 확인 뒤 구현(Q6) |
+| HOME-07 오늘 걸음수: 목표 없음 | 미확인 | feature/workout/…/workout/HomeScreen.kt | 구현함. 에뮬레이터에서 표시와 캘린더 이동 확인. 장면 비교 없음 |
+| HOME-08 오늘 걸음수: 목표 미달 | 일치 | feature/workout/…/workout/HomeScreen.kt | 장면 `home-health` · `HomeScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
+| HOME-09 오늘 걸음수: 목표 달성 | 일치 | feature/workout/…/workout/HomeScreen.kt | 장면 `home-health-done` · `HomeScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
+| HOME-10 빠뜨린 운동 안내 | 일치 | feature/workout/…/workout/HomeScreen.kt, feature/workout/…/workout/Notices.kt | 장면 `home-health` · `HomeScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과. 추가·닫기·삭제 뒤 다시 알리지 않음은 `HealthFlowTest` |
 
 ### 루틴
 
@@ -467,15 +467,15 @@
 | CAL-02 운동 없는 날 | 일치 | feature/history/…/history/RecordsScreen.kt | 장면 `calendar-day` · `RecordsScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | CAL-03 첫 사용 | 일치 | feature/history/…/history/RecordsScreen.kt | 장면 `calendar-empty` · `RecordsScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | CAL-04 체중이 있는 날 | 미확인 | feature/history/…/history/RecordsScreen.kt | 구현함. 에뮬레이터에서 “체중 71.6kg” 표시 확인, 지난 날 기록은 `HealthFlowTest`. 장면 비교 없음 |
-| CAL-05 걸음수와 목표 달성 | 미구현 | feature/history/…/history/RecordsScreen.kt | 핏3 데이터 확인 뒤 구현(Q6) |
-| CAL-06 다른 운동 | 미구현 | feature/history/…/history/RecordsScreen.kt | 핏3 데이터 확인 뒤 구현(Q6) |
-| CAL-07 기록 행의 심박과 칼로리 | 미구현 | feature/history/…/history/RecordsScreen.kt, 기록 행 부품 | 핏3 데이터 확인 뒤 구현(Q6) |
+| CAL-05 걸음수와 목표 달성 | 일치 | feature/history/…/history/RecordsScreen.kt | 장면 `calendar-health`, `calendar-watch` · `ActivityScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
+| CAL-06 다른 운동 | 일치 | feature/history/…/history/RecordsScreen.kt | 장면 `calendar-health`, `calendar-watch`, `calendar-watch-kinds` · `ActivityScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
+| CAL-07 기록 행의 심박과 칼로리 | 미구현 | feature/history/…/history/RecordsScreen.kt, 기록 행 부품 | 다음 단계. 기록에 심박·칼로리를 표시할 때 함께 구현 |
 | STA-01 일간 | 일치 | feature/history/…/history/StatsView.kt | 장면 `stats-day` · `RecordsScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | STA-02 주간 | 일치 | feature/history/…/history/StatsView.kt | 장면 `stats-week` · `RecordsScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | STA-03 월간 | 일치 | feature/history/…/history/StatsView.kt | 장면 `stats-month` · `RecordsScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | STA-04 기록 없음 | 일치 | feature/history/…/history/StatsView.kt | 장면 `stats-empty` · `RecordsScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
-| STA-05 활동: 주간·월간 | 미구현 | feature/history/…/history/StatsView.kt | 핏3 데이터 확인 뒤 구현(Q6) |
-| STA-06 활동: 일간·일부 허용 | 미구현 | feature/history/…/history/StatsView.kt | 핏3 데이터 확인 뒤 구현(Q6) |
+| STA-05 활동: 주간·월간 | 일치 | feature/history/…/history/StatsView.kt | 장면 `stats-health-week`, `stats-health-month` · `ActivityScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
+| STA-06 활동: 일간·일부 허용 | 일치 | feature/history/…/history/StatsView.kt | 장면 `stats-health-day` · `ActivityScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과. 일부 허용은 `HealthFlowTest` |
 
 ### 기록·심박
 
@@ -494,26 +494,26 @@
 | REC-11 추가할 운동 고르기 | 일치 | feature/history/…/history/WorkoutTimeSheet.kt | 장면 `sheet-record-new` · `PastWorkoutScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | REC-12 날짜와 시간 | 일치 | feature/history/…/history/WorkoutTimeSheet.kt | 장면 `sheet-when` · `PastWorkoutScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 | REC-13 날짜와 시간 오류 | 일치 | feature/history/…/history/WorkoutTimeSheet.kt | 장면 `sheet-when-error` · `PastWorkoutScreensTest`, `PastWorkoutTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
-| REC-14 심박과 칼로리 | 미구현 | feature/history/…/history/RecordScreen.kt | 핏3 데이터 확인 뒤 구현(Q6) |
-| REC-15 심박을 기다리는 중 | 미구현 | feature/history/…/history/RecordScreen.kt | 핏3 데이터 확인 뒤 구현(Q6) |
-| REC-16 심박 간격이 긴 기록 | 미구현 | feature/history/…/history/RecordScreen.kt | 핏3 데이터 확인 뒤 구현(Q6) |
-| REC-17 전날 수면·워치에서 잰 유산소 | 미구현 | feature/history/…/history/RecordScreen.kt | 핏3 데이터 확인 뒤 구현(Q6) |
+| REC-14 심박과 칼로리 | 미구현 | feature/history/…/history/RecordScreen.kt | 다음 단계 |
+| REC-15 심박을 기다리는 중 | 미구현 | feature/history/…/history/RecordScreen.kt | 다음 단계 |
+| REC-16 심박 간격이 긴 기록 | 미구현 | feature/history/…/history/RecordScreen.kt | 다음 단계 |
+| REC-17 전날 수면·워치에서 잰 유산소 | 미구현 | feature/history/…/history/RecordScreen.kt | 워치에서 잰 유산소는 구현. 장면 `record-watch` · `RecordScreensTest` 18개 통과(폭 320·글자 130%에서 한 줄이 1.41dp 다름). 전날 수면은 다음 단계 |
 | REC-18 실제 중량 한 줄 | 미확인 | feature/history/…/history/RecordScreen.kt, core/domain/…/domain/health/BodyWeight.kt | 구현함. 문구는 코드에서 같음. 장면 비교 없음 |
-| REC-19 워치 기록 넣기 | 미구현 | feature/history/…/history/RecordEditScreen.kt | 핏3 데이터 확인 뒤 구현(Q6) |
-| HRV-01 종목별 심박 | 미구현 | 새 화면 | 핏3 데이터 확인 뒤 구현(Q6) |
-| HRV-02 종목별 심박: 펼침 | 미구현 | 새 화면 | 핏3 데이터 확인 뒤 구현(Q6) |
-| HRV-03 심박 기록 없음 | 미구현 | 새 화면 | 핏3 데이터 확인 뒤 구현(Q6) |
+| REC-19 워치 기록 넣기 | 일치 | feature/history/…/history/RecordEditScreen.kt | 장면 `record-health-fill` · `RecordScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과. 넣기와 저장은 `HealthFlowTest` |
+| HRV-01 종목별 심박 | 미구현 | 새 화면 | 다음 단계 |
+| HRV-02 종목별 심박: 펼침 | 미구현 | 새 화면 | 다음 단계 |
+| HRV-03 심박 기록 없음 | 미구현 | 새 화면 | 다음 단계 |
 
 ### 워치 운동·유산소
 
 | ID·대상 | 종합 판정 | 관련 파일 경로 | 검증 근거·차이·사유 |
 |---|---|---|---|
-| WSHEET-01 유산소 운동 | 미구현 | 아래 창 부품 재사용 | 핏3 데이터 확인 뒤 구현(Q6) |
-| WSHEET-02 근력 운동 | 미구현 | 아래 창 부품 재사용 | 핏3 데이터 확인 뒤 구현(Q6) |
-| WSHEET-03 하루의 걷기 묶음 | 미구현 | 아래 창 부품 재사용 | 핏3 데이터 확인 뒤 구현(Q6) |
-| WSHEET-04 빠뜨린 운동 추가 | 미구현 | core/domain/…/domain/workout/PastWorkout.kt, feature/history/…/history/WorkoutTimeSheet.kt | 핏3 데이터 확인 뒤 구현(Q6) |
-| CARD-01 유산소 기록 | 미구현 | 새 화면 | 핏3 데이터 확인 뒤 구현(Q6) |
-| CARD-02 유산소 기록 없음 | 미구현 | 새 화면 | 핏3 데이터 확인 뒤 구현(Q6) |
+| WSHEET-01 유산소 운동 | 일치 | feature/history/…/history/WatchSheets.kt | 장면 `sheet-watch-run` · `CardioScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
+| WSHEET-02 근력 운동 | 일치 | feature/history/…/history/WatchSheets.kt | 장면 `sheet-watch-lift` · `CardioScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
+| WSHEET-03 하루의 걷기 묶음 | 일치 | feature/history/…/history/WatchSheets.kt | 장면 `sheet-watch-walks` · `CardioScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
+| WSHEET-04 빠뜨린 운동 추가 | 일치 | feature/history/…/history/WatchSheets.kt | 장면 `sheet-watch-add` · `CardioScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
+| CARD-01 유산소 기록 | 일치 | feature/history/…/history/CardioScreen.kt | 장면 `cardio`, `cardio-bike` · `CardioScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과. 글자 130%에서 “수영” 칩의 가로 위치만 1.11dp 다름 |
+| CARD-02 유산소 기록 없음 | 일치 | feature/history/…/history/CardioScreen.kt | 장면 `cardio-empty` · `CardioScreensTest`: 폭 3종 × 글자 3종 × 밝게·어둡게 18개 통과 |
 
 ### 체중
 
@@ -607,6 +607,7 @@
 | Lint | 오류 0, 경고 21(`app` 18, `core/designsystem` 1, `core/timer` 1, `feature/settings` 1). 전체 시험에서 나온 오류 1개는 시험 코드에서 고침 |
 | 디버그 빌드 | 성공 |
 | 권한 | 합쳐진 매니페스트에 인터넷 권한과 건강 정보 쓰기 권한 없음 |
+| 걸음수·워치 운동 추가 뒤 | 홈·루틴으로 시작·기록·통계·유산소·체중·지난 운동 화면과 흐름 시험, `core` 세 모듈 시험 모두 통과. 바뀐 모듈 Lint 오류 0(`app` 경고 18, `core/designsystem` 경고 1). 저장 형식은 그대로라 전체 시험은 실행하지 않음 |
 
 전체 시험을 실행한 이유: 기록 저장 구조와 백업 형식이 바뀜.
 
@@ -614,18 +615,19 @@
 
 - 화면 시험: 폭 320·360·412dp, 글자 100·130·200%, 밝게·어둡게. 위치 1dp 이내, 문구와 줄바꿈 일치. 앱 그림은 `app/build/screens/`, 기준 그림은 `prototype/baseline/screens/`
 - 에뮬레이터(Android 15, 앱 ID가 다른 시험용 앱): 쓰임 안내 → 권한 창, 두 번 거절 → Health Connect에서 허용 → 돌아오면 켜짐, 이전 기록 권한, 넣어 둔 걸음수·심박·근력 운동·체중·수면 읽기 통과. 확인 뒤 앱 삭제
+- 같은 에뮬레이터에 넣은 달리기 5km와 근력 운동: 홈 걸음수와 안내, 운동 창의 거리·1km 평균·심박·칼로리·최대산소섭취량·1km마다 걸린 시간, 통계의 활동, 유산소 기록 읽기 통과. 확인 뒤 자료와 앱 삭제
 - 연결된 실제 휴대폰은 사용하지 않음
 
 ### 남은 항목
 
 | 구분 | ID | 다시 확인하는 방법 |
 |---|---|---|
-| 미구현 | HOME-07~10, CAL-05~07, STA-05·06, REC-14~17·19, HRV-01~03, WSHEET-01~04, CARD-01·02 | 핏3 데이터가 들어오는지 확인한 뒤 구현 |
+| 미구현 | CAL-07, REC-14~17, HRV-01~03 | 다음 단계에서 구현. 핏3 심박의 시각 간격을 먼저 확인 |
 | 불일치: 폭 320~360·글자 200%에서만 | BAK-01, BAK-02, HC-10 | 같은 조건에서 창 열기. 제목 끝 “까?”의 줄바꿈 |
-| 미확인: 장면 비교 없음 | CAL-04, EXD-11, EXD-13, REC-18, WSH-15~17, BAK-05 | 해당 상태를 만들어 프로토타입과 나란히 비교 |
+| 미확인: 장면 비교 없음 | HOME-07, CAL-04, EXD-11, EXD-13, REC-18, WSH-15~17, BAK-05 | 해당 상태를 만들어 프로토타입과 나란히 비교 |
 | 미확인: 휴대폰이 그리는 화면 | HC-03, HC-04, HC-11, EXT-01, EXT-02, BAK-06 | 실기기. HC-03·04는 Android 13 이하 |
 
 ### 직접 확인할 사항
 
-- 핏3의 걸음수, 운동, 심박수가 휴대폰의 Health Connect까지 들어오는지와 심박 기록의 시각 간격
+- 핏3의 걸음수, 운동, 거리, 칼로리, 심박수가 앱에 표시되는지와 심박 기록의 시각 간격
 - 갤럭시 실기기의 알림과 작은 창(EXT-01, EXT-02)

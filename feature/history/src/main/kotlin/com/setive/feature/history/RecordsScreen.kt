@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
@@ -27,11 +28,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
@@ -44,6 +49,7 @@ import com.setive.core.designsystem.IconButton
 import com.setive.core.designsystem.LocalColors
 import com.setive.core.designsystem.LocalFit
 import com.setive.core.designsystem.MainTopBar
+import com.setive.core.designsystem.Pretendard
 import com.setive.core.designsystem.Radius
 import com.setive.core.designsystem.RecordRow
 import com.setive.core.designsystem.Rows
@@ -59,10 +65,15 @@ import com.setive.core.designsystem.fixed
 import com.setive.core.designsystem.pick
 import com.setive.core.designsystem.outdent
 import com.setive.core.designsystem.rem
+import com.setive.core.designsystem.remText
 import com.setive.core.designsystem.textStyle
 import com.setive.core.domain.exercise.BodyPart
+import com.setive.core.domain.health.Activity
 import com.setive.core.domain.health.DayWeight
+import com.setive.core.domain.health.WatchWorkout
 import com.setive.core.domain.health.ofKg
+import com.setive.core.domain.health.summary
+import com.setive.core.domain.health.walkSummary
 import com.setive.core.domain.workout.Period
 import com.setive.core.domain.workout.LoadProblem
 import com.setive.core.domain.workout.RecordState
@@ -130,6 +141,7 @@ fun RecordsScreen(
     weights: List<DayWeight>,
     onWeigh: (LocalDate) -> Unit,
     onWeights: () -> Unit,
+    watch: WatchView,
     loadNotice: @Composable (LoadProblem) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
@@ -141,7 +153,7 @@ fun RecordsScreen(
                 state.problem?.let { loadNotice(it) }
                 // 기록 파일을 열지 못하는 동안에는 기록이 없는 것처럼 보이지 않게 함
                 if (state.problem == LoadProblem.Unavailable) return@Column
-                if (view.stats) Stats(state, view, onView, today, clock, onRecord, onExercise, weights, onWeights) else Calendar(state, view, onView, today, onRecord, onHome, onAdd, weights, onWeigh)
+                if (view.stats) Stats(state, view, onView, today, clock, onRecord, onExercise, weights, onWeights, watch) else Calendar(state, view, onView, today, onRecord, onHome, onAdd, weights, onWeigh, watch)
             }
         }
     }
@@ -158,6 +170,7 @@ private fun ColumnScope.Calendar(
     onAdd: (LocalDate) -> Unit,
     weights: List<DayWeight>,
     onWeigh: (LocalDate) -> Unit,
+    watch: WatchView,
 ) {
     val colors = LocalColors.current
     val workouts = state.records.workouts
@@ -176,10 +189,10 @@ private fun ColumnScope.Calendar(
         }
     }
     MonthGrid(month) { date ->
-        Day(date, byDay[date].orEmpty().size, selected = date == day, today = date == today) { onView(view.copy(month = month, day = date)) }
+        Day(date, byDay[date].orEmpty().size, selected = date == day, today = date == today, others = watch.activity.marks[date] ?: 0) { onView(view.copy(month = month, day = date)) }
     }
     SectionTitle(dateText(day))
-    weights.firstOrNull { it.day == day }?.let { DayFacts(it, unit) }
+    DayFacts(watch.activity.stepsOn(day), watch.activity.reachedGoal(day), weights.firstOrNull { it.day == day }, unit)
     val records = byDay[day].orEmpty()
     when {
         records.isNotEmpty() -> Rows(records) { workout -> RecordRow(workout, state.exercises, unit) { onRecord(workout.id) } }
@@ -196,18 +209,54 @@ private fun ColumnScope.Calendar(
             SetiveButton(if (weighed) "체중 수정" else "체중 기록", { onWeigh(day) }, kind = ButtonKind.Text, icon = if (weighed) SetiveIcon.Edit else SetiveIcon.Plus)
         }
     }
+    OtherWorkouts(remember(watch.activity, day) { watch.activity.othersOn(day) }, watch)
 }
 
-/** 고른 날의 체중 */
+/** Setive에 없는 그날의 워치 운동. 걷기가 여럿이면 한 줄로 묶어 맨 뒤에 둠 */
 @Composable
-private fun DayFacts(weight: DayWeight, unit: WeightUnit) {
-    val number = textStyle(1.25, 700, number = true)
-    val text = buildAnnotatedString {
-        append("체중 ")
-        withStyle(number.toSpanStyle()) { append(trimmed(unit.ofKg(weight.kg))) }
-        append("\u200A" + unit.label)
+private fun OtherWorkouts(workouts: List<WatchWorkout>, watch: WatchView) {
+    if (workouts.isEmpty()) return
+    LaunchedEffect(workouts) { watch.onNeed(workouts) }
+    val (walks, others) = workouts.partition { it.type == Activity.Walk }
+    SectionTitle("다른 운동")
+    Rows(others.map(::listOf) + listOf(walks).filter { it.isNotEmpty() }) { group ->
+        val one = group.singleOrNull()
+        WatchRow(one?.type?.label ?: "${Activity.Walk.label} ${group.size}회", one?.summary() ?: group.walkSummary()) { watch.onOpen(group) }
     }
-    Txt(text, textStyle(0.9375, lineHeight = 1.75 / 0.9375), Modifier.padding(bottom = 0.5.rem), beside = number)
+    SourceNote(workouts)
+}
+
+/** 고른 날의 걸음수, 목표 달성, 체중. 없는 값은 뺌 */
+@Composable
+private fun DayFacts(steps: Int?, reached: Boolean, weight: DayWeight?, unit: WeightUnit) {
+    if (steps == null && weight == null) return
+    // 줄 높이는 큰 숫자가 정하므로 숫자의 모양을 바탕으로 하고 나머지 글을 작게 씀
+    val number = textStyle(1.25, 700, number = true)
+    val plain = SpanStyle(fontFamily = Pretendard, fontSize = 0.9375.remText, fontWeight = FontWeight(400), fontFeatureSettings = "")
+    val teal = LocalColors.current.steps
+
+    fun words(text: String) = AnnotatedString(text, plain)
+
+    /** 큰 숫자와 조금 띄운 단위 */
+    fun amount(text: String, unit: String, color: Color = Color.Unspecified) = buildAnnotatedString {
+        withStyle(SpanStyle(color = color)) { append(text) }
+        addStyle(SpanStyle(letterSpacing = 0.125.remText), length - 1, length)
+        append(words(unit))
+    }
+    val none = AnnotatedString("")
+    val walked = steps?.let { amount(grouped(it.toLong()), "걸음", teal) } ?: none
+    val body = weight?.let { words("체중 ") + amount(trimmed(unit.ofKg(it.kg)), unit.label) } ?: none
+    val fact = @Composable { text: AnnotatedString, m: Modifier -> Txt(text, number, m) }
+    val room = Modifier.padding(bottom = 0.5.rem)
+    if (reached) {
+        WrapRow(room.semantics(mergeDescendants = true) { }, gap = 0.25.rem, lineGap = 0.rem, baseline = true) {
+            fact(walked + words(" ·"), Modifier)
+            GoalReached("목표 달성", 0.9375)
+            if (weight != null) fact(words("· ") + body, Modifier)
+        }
+    } else {
+        fact(if (steps != null && weight != null) walked + words(" · ") + body else walked + body, room)
+    }
 }
 
 /** 위의 내용 쪽으로 당겨 올림. 아래에 오는 내용도 함께 올라감 */
@@ -232,9 +281,9 @@ internal fun MonthGrid(month: YearMonth, day: @Composable (LocalDate) -> Unit) =
     for (n in 1..month.lengthOfMonth()) day(month.atDay(n))
 }
 
-/** 날짜 한 칸. 운동한 횟수를 점으로 세 개까지 표시. 횟수를 보여 주지 않는 달력에서는 [times]가 null */
+/** 날짜 한 칸. 운동한 횟수를 채운 막대로, Setive에 없는 워치 운동([others])을 빈 막대로 모두 세 개까지 표시. 횟수를 보여 주지 않는 달력에서는 [times]가 null */
 @Composable
-internal fun Day(date: LocalDate, times: Int?, selected: Boolean, today: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
+internal fun Day(date: LocalDate, times: Int?, selected: Boolean, today: Boolean, enabled: Boolean = true, others: Int = 0, onClick: () -> Unit) {
     val count = times ?: 0
     val colors = LocalColors.current
     val edge = 2.fixed
@@ -245,7 +294,7 @@ internal fun Day(date: LocalDate, times: Int?, selected: Boolean, today: Boolean
         Modifier
             .alpha(if (enabled) 1f else 0.35f)
             .pick(RoundedCornerShape(Radius.medium.fixed), selected, enabled, onClick = onClick)
-            .semantics { contentDescription = monthDay(date) + (if (count > 0) ", 운동 ${count}회" else "") + if (today) ", 오늘" else "" }
+            .semantics { contentDescription = monthDay(date) + (if (count > 0) ", 운동 ${count}회" else "") + (if (others > 0) ", 다른 운동 ${others}회" else "") + if (today) ", 오늘" else "" }
             .heightIn(min = 3.rem)
             .padding(edge)
             .then(if (fill != null) Modifier.background(fill, round) else Modifier)
@@ -256,7 +305,11 @@ internal fun Day(date: LocalDate, times: Int?, selected: Boolean, today: Boolean
         Txt("${date.dayOfMonth}", textStyle(1.0, if (count > 0 && !selected) 800 else 600, 1.0, number = true, tabular = false), Modifier.semantics { hideFromAccessibility() }, color = ink)
         if (times != null) Row(Modifier.height(0.375.rem), Arrangement.spacedBy(2.fixed)) {
             val width = if (LocalFit.current == Fit.Tiny) 0.4375.rem else 0.75.rem
-            repeat(minOf(count, 3)) { Spacer(Modifier.width(width).fillMaxHeight().background(ink, RoundedCornerShape(2.fixed))) }
+            // 칸이 좁으면 모두 같은 폭으로 줄임
+            val bar = Modifier.weight(1f, fill = false).width(width).fillMaxHeight()
+            val shape = RoundedCornerShape(2.fixed)
+            repeat(minOf(count, 3)) { Spacer(bar.background(ink, shape)) }
+            repeat(minOf(others, 3 - count)) { Spacer(bar.border(1.5.fixed, ink, shape)) }
         }
     }
 }

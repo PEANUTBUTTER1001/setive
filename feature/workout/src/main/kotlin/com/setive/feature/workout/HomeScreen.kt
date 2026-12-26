@@ -6,8 +6,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,7 +33,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextIndent
+import androidx.compose.ui.text.withStyle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.setive.core.designsystem.ButtonKind
 import com.setive.core.designsystem.Fit
@@ -41,7 +49,9 @@ import com.setive.core.designsystem.IconButton
 import com.setive.core.designsystem.LocalColors
 import com.setive.core.designsystem.LocalFit
 import com.setive.core.designsystem.MainTopBar
+import com.setive.core.designsystem.Notice
 import com.setive.core.designsystem.PictureRow
+import com.setive.core.designsystem.Pretendard
 import com.setive.core.designsystem.RecordRow
 import com.setive.core.designsystem.RestPresets
 import com.setive.core.designsystem.ResumeBar
@@ -65,8 +75,11 @@ import com.setive.core.designsystem.mapPictureWidth
 import com.setive.core.designsystem.outdent
 import com.setive.core.designsystem.press
 import com.setive.core.designsystem.rem
+import com.setive.core.designsystem.remText
 import com.setive.core.designsystem.textStyle
 import com.setive.core.domain.exercise.BodyPart
+import com.setive.core.domain.health.WatchActivity
+import com.setive.core.domain.health.WatchWorkout
 import com.setive.core.domain.workout.LoadProblem
 import com.setive.core.domain.workout.RecordState
 import com.setive.core.domain.workout.RoutineTurn
@@ -76,6 +89,7 @@ import com.setive.core.domain.workout.agoText
 import com.setive.core.domain.workout.dateText
 import com.setive.core.domain.workout.dayOf
 import com.setive.core.domain.workout.doneCount
+import com.setive.core.domain.workout.grouped
 import com.setive.core.domain.workout.lengthText
 import com.setive.core.domain.workout.mainCount
 import com.setive.core.domain.workout.next
@@ -101,6 +115,13 @@ fun HomeScreen(
     onRoutine: (String) -> Unit,
     onRecords: () -> Unit,
     onRecord: (String) -> Unit,
+    activity: WatchActivity,
+    /** 오늘의 기록 */
+    onToday: () -> Unit,
+    /** 워치에만 있는 운동의 내용, 기록 추가, 안내 닫기 */
+    onMissed: (WatchWorkout) -> Unit,
+    onAddMissed: (WatchWorkout) -> Unit,
+    onSkipMissed: (WatchWorkout) -> Unit,
 ) {
     val colors = LocalColors.current
     val settings by viewModel.settings.collectAsStateWithLifecycle()
@@ -118,6 +139,13 @@ fun HomeScreen(
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = Gutter, end = Gutter, bottom = 1.5.rem)) {
             if (known) ThisWeek(remember(records.workouts, today) { weekOf(records.workouts, today) }, onWeek)
+            activity.stepsOn(today)?.let { TodaySteps(it, records.health.stepGoal, activity.reachedGoal(today), onToday) }
+            activity.missed?.takeIf { known }?.let {
+                Notice(
+                    "${dateText(dayOf(it.startAt))} 근력 운동 ${lengthText(it.durationMs)}", "워치에만 있는 운동입니다.", "기록 추가", { onAddMissed(it) },
+                    Modifier.padding(top = 0.25.rem, bottom = 0.625.rem), onOpen = { onMissed(it) }, onClose = { onSkipMissed(it) },
+                )
+            }
             when {
                 active != null -> ActiveHero(viewModel, state, active)
                 next != null -> RoutineHero(viewModel, state, next, today, known)
@@ -148,6 +176,55 @@ fun HomeScreen(
                 !known -> Unit
                 recent.isEmpty() -> if (state.problem == null) Txt("아직 운동 기록이 없습니다.", textStyle(), color = colors.ink2)
                 else -> Rows(recent) { workout -> RecordRow(workout, state.exercises, settings.unit) { onRecord(workout.id) } }
+            }
+        }
+    }
+}
+
+/** 오늘 걸음수. 목표가 있으면 채운 만큼을 막대로 표시 */
+@Composable
+private fun TodaySteps(steps: Int, goal: Int, reached: Boolean, onClick: () -> Unit) {
+    val colors = LocalColors.current
+    val tiny = LocalFit.current == Fit.Tiny
+    val spoken = "오늘 ${grouped(steps.toLong())}걸음" + (if (goal > 0) ", 목표 ${grouped(goal.toLong())}걸음" + (if (reached) " 달성" else "") else "") + ", 오늘 기록 보기"
+    val line = 1.fixed
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .press(RectangleShape, onClick = onClick)
+            .semantics { contentDescription = spoken }
+            .drawBehind { drawRect(colors.line, size = Size(size.width, line.toPx())) }
+            .heightIn(min = 3.rem)
+            .padding(top = line + 0.625.rem),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        val label = @Composable { m: Modifier -> Txt("오늘", textStyle(0.9375), m, color = colors.ink2) }
+        val count = @Composable { m: Modifier ->
+            val number = buildAnnotatedString {
+                append(grouped(steps.toLong()))
+                addStyle(SpanStyle(letterSpacing = 0.03.remText), length - 1, length)
+                withStyle(SpanStyle(fontFamily = Pretendard, fontSize = 0.875.remText, fontWeight = FontWeight(600), fontFeatureSettings = "")) {
+                    append((if (goal > 0) " / ${grouped(goal.toLong())}" else "") + "걸음")
+                }
+            }
+            val mark = 1.125.rem
+            val indent = if (reached) TextIndent(firstLine = 1.375.remText) else null
+            Box(m) {
+                if (reached) Icon(SetiveIcon.Check, colors.steps, Modifier.padding(top = if (tiny) 0.1875.rem else 0.25.rem), size = mark)
+                Txt(number, textStyle(1.125, 700, if (tiny) 1.3 else 1.4, number = true).merge(TextStyle(textIndent = indent)), color = colors.steps)
+            }
+        }
+        val arrow = @Composable { Icon(SetiveIcon.Right, colors.ink, Modifier.outdent()) }
+        if (tiny) label(Modifier.padding(bottom = 0.5.rem))
+        Row(Modifier.padding(bottom = 0.5.rem), Arrangement.spacedBy(0.5.rem), Alignment.CenterVertically) {
+            if (!tiny) label(Modifier.weight(1f))
+            count(if (tiny) Modifier.weight(1f) else Modifier)
+            arrow()
+        }
+        if (goal > 0) {
+            val round = RoundedCornerShape(0.1875.rem)
+            Box(Modifier.padding(top = 0.5.rem, bottom = 0.625.rem).fillMaxWidth().height(0.375.rem).background(colors.tile, round)) {
+                Spacer(Modifier.fillMaxWidth((steps.toFloat() / goal).coerceIn(0f, 1f)).fillMaxHeight().background(colors.steps, round))
             }
         }
     }

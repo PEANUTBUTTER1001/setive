@@ -7,6 +7,8 @@ import com.setive.core.domain.health.HealthApp
 import com.setive.core.domain.health.HealthData
 import com.setive.core.domain.health.HealthItem
 import com.setive.core.domain.health.HealthSource
+import com.setive.core.domain.health.WatchDetail
+import com.setive.core.domain.health.WatchWorkout
 import com.setive.core.domain.timer.RestLabel
 import com.setive.core.domain.timer.RestTimer
 import com.setive.core.domain.timer.TimerController
@@ -101,8 +103,24 @@ class MemoryHealth(var access: HealthAccess? = HealthAccess(HealthApp.Missing), 
 
     override suspend fun access() = access
 
+    /** 운동마다 값을 읽은 순서 */
+    val detailed = mutableListOf<String>()
+
+    /** 운동은 읽히지만 거리, 칼로리, 심박은 읽지 못하는 때 */
+    var detailsFail = false
+
     override suspend fun read(from: Long, items: Set<HealthItem>): HealthData? {
         asked = from to items
-        return data
+        return data?.let { all -> all.copy(workouts = all.workouts.map { WatchWorkout(it.id, it.type, it.startAt, it.endAt, it.app, oxygen = it.oxygen) }) }
     }
+
+    override suspend fun details(workouts: List<WatchWorkout>, items: Set<HealthItem>): Map<String, WatchDetail>? {
+        if (detailsFail) return null
+        detailed += workouts.map { it.id }
+        return workouts.associate { it.id to whole(it).run { WatchDetail(meters, calories, heartRate, maxHeartRate) } }
+    }
+
+    override suspend fun splits(workout: WatchWorkout) = if (detailsFail) null else whole(workout).splits
+
+    private fun whole(workout: WatchWorkout) = data!!.workouts.first { it.id == workout.id }
 }

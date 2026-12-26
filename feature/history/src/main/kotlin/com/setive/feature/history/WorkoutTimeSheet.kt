@@ -45,7 +45,10 @@ import java.time.YearMonth
 
 /** [day]에 한 운동을 무엇으로 채울지 고르는 창. 직접 고르면 null을 넘김 */
 @Composable
-fun NewRecordSheet(day: LocalDate, routines: List<Routine>, close: () -> Unit, onPick: (Routine?) -> Unit) = BottomSheet("${dateText(day)} 운동 추가", close) {
+fun NewRecordSheet(day: LocalDate, routines: List<Routine>, close: () -> Unit, onPick: (Routine?) -> Unit) = PickRoutineSheet("${dateText(day)} 운동 추가", routines, close, onPick)
+
+@Composable
+internal fun PickRoutineSheet(title: String, routines: List<Routine>, close: () -> Unit, onPick: (Routine?) -> Unit) = BottomSheet(title, close) {
     fun pick(routine: Routine?) {
         close()
         onPick(routine)

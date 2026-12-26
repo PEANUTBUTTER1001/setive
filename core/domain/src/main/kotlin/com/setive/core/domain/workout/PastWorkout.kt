@@ -10,7 +10,7 @@ private const val MINUTE_MS = 60_000L
 
 /**
  * [day]에 한 운동을 나중에 적을 때의 초안. 모든 세트를 완료한 것으로 채운다.
- * 오늘이면 한 시간 전부터 지금까지, 지난 날이면 저녁 6시부터 7시까지로 둔다.
+ * 오늘이면 한 시간 전부터 지금까지, 지난 날이면 저녁 6시부터 7시까지로 둔다. 워치에서 잰 운동이면 그 시작과 종료 시각([times])으로 둔다.
  */
 fun pastWorkout(
     day: LocalDate,
@@ -20,12 +20,13 @@ fun pastWorkout(
     unit: WeightUnit,
     now: Long,
     zone: ZoneId = ZoneId.systemDefault(),
+    times: Pair<Long, Long>? = null,
 ): Workout {
     fun at(hour: Int) = day.atTime(hour, 0).atZone(zone).toInstant().toEpochMilli()
     val today = day == dayOf(now, zone)
-    val startAt = if (today) maxOf(at(0), now - HOUR_MS) else at(18)
+    val startAt = times?.first ?: if (today) maxOf(at(0), now - HOUR_MS) else at(18)
     return Workout(
-        newId(), routine?.name ?: "자유 운동", startAt, if (today) now else at(19), routine?.id,
+        newId(), routine?.name ?: "자유 운동", startAt, times?.second ?: if (today) now else at(19), routine?.id,
         items = routine?.items.orEmpty().map { pastItem(it.exerciseId, startAt, workouts, exercises, unit, it) },
     )
 }

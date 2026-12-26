@@ -9,7 +9,7 @@ import kotlin.math.abs
 import kotlin.math.floor
 
 /** 숫자의 뜻. 화면에서 색으로 구분 */
-enum class Tone { Plain, Weight, Reps, Time, Done }
+enum class Tone { Plain, Weight, Reps, Time, Done, Heart }
 
 data class TextPart(val text: String, val tone: Tone = Tone.Plain)
 

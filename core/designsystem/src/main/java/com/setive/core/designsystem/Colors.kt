@@ -217,4 +217,5 @@ fun SetiveColors.of(tone: Tone): Color = when (tone) {
     Tone.Reps -> reps
     Tone.Time -> time
     Tone.Done -> done
+    Tone.Heart -> heart
 }

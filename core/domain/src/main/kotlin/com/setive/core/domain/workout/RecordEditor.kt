@@ -185,11 +185,13 @@ class RecordEditor(private val store: RecordStore, private val messages: Message
         return saved
     }
 
-    fun deleteWorkout(id: String) {
+    /** [watched]는 같은 때에 워치로 잰 운동의 시작 시각. 직접 삭제한 운동은 홈에서 다시 알리지 않음 */
+    fun deleteWorkout(id: String, watched: Set<Long> = emptySet()) {
         val workout = records.workouts.firstOrNull { it.id == id } ?: return
-        store.change { it.copy(workouts = it.workouts - workout) }
+        val skipped = watched - records.health.skipped
+        store.change { it.copy(workouts = it.workouts - workout, health = it.health.copy(skipped = it.health.skipped + skipped)) }
         messages.show("기록을 삭제했습니다") {
-            store.change { all -> all.copy(workouts = (all.workouts + workout).recentFirst()) }
+            store.change { all -> all.copy(workouts = (all.workouts + workout).recentFirst(), health = all.health.copy(skipped = all.health.skipped - skipped)) }
         }
     }
 

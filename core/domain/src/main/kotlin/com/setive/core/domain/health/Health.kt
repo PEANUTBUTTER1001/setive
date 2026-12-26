@@ -37,6 +37,17 @@ class Health(
     val state: StateFlow<HealthState> = now
     private val turn = Mutex()
 
+    /** 운동마다 따로 읽은 값. 앱이 켜져 있는 동안만 두고 저장하지 않음 */
+    private val details = mutableMapOf<String, WatchDetail>()
+    private val splits = mutableMapOf<String, List<Int>>()
+
+    /** 화면에서 쓰는 운동과, 그 가운데 다시 읽지 않아도 되는 것 */
+    private val wanted = mutableSetOf<String>()
+    private val known = mutableSetOf<String>()
+
+    /** 앱으로 돌아온 뒤 더 읽을 수 있는 운동 수 */
+    private var left = AT_MOST
+
     private val settings get() = store.ready?.records?.health ?: HealthSettings()
 
     private fun change(block: (HealthSettings) -> HealthSettings) = store.change { it.copy(health = block(it.health)) }
@@ -71,6 +82,57 @@ class Health(
         }
     }
 
+    /** 홈의 빠뜨린 운동 안내를 닫음 */
+    fun skip(startAt: Long) = change { it.copy(skipped = it.skipped + startAt) }
+
+    /** 화면에 나오는 운동의 거리, 칼로리, 심박을 읽음. 읽는 횟수에 제한이 있어 필요한 것만 최근 순으로 */
+    fun need(workouts: List<WatchWorkout>) {
+        if (wanted.addAll(workouts.map { it.id })) fill()
+    }
+
+    /** 운동 하나를 창으로 열 때 1km마다 걸린 시간까지 읽음 */
+    fun needSplits(id: String) {
+        scope.launch {
+            turn.withLock {
+                val state = now.value
+                val items = state.access?.items.orEmpty()
+                val workout = state.data.workouts.firstOrNull { it.id == id && it.type.hasPace } ?: return@launch
+                if (HealthItem.Speed !in items || splits[id].orEmpty().isNotEmpty()) return@launch
+                // 속도로 계산한 거리를 잰 거리와 견주므로 거리를 먼저 읽음
+                val detail = source.details(listOf(workout), items)?.get(id) ?: return@launch
+                details[id] = detail
+                splits[id] = source.splits(workout.copy(meters = detail.meters)) ?: return@launch
+                now.value = state.copy(data = state.data.detailed())
+            }
+        }
+    }
+
+    private fun fill() {
+        scope.launch { do { val more = fillSome() } while (more) }
+    }
+
+    /** 더 읽을 것이 남았으면 true. 읽지 못하면 다음에 앱으로 돌아올 때 다시 읽음 */
+    private suspend fun fillSome(): Boolean = turn.withLock {
+        val state = now.value
+        val next = state.data.workouts.filter { it.id in wanted && it.id !in known }.sortedByDescending { it.startAt }.take(minOf(AT_ONCE, left))
+        if (next.isEmpty()) return@withLock false
+        details += source.details(next, state.access?.items.orEmpty()) ?: return@withLock false
+        known += next.map { it.id }
+        left -= next.size
+        now.value = state.copy(data = state.data.detailed())
+        true
+    }
+
+    private fun HealthData.detailed() = copy(
+        workouts = workouts.map { workout ->
+            val detail = details[workout.id] ?: WatchDetail()
+            workout.copy(
+                meters = detail.meters, calories = detail.calories, heartRate = detail.heartRate, maxHeartRate = detail.maxHeartRate,
+                splits = splits[workout.id].orEmpty(),
+            )
+        },
+    )
+
     private suspend fun turnOnNow() {
         change { it.copy(on = true) }
         load()
@@ -84,10 +146,25 @@ class Health(
         // 권한을 거두면 읽을 수 있는 기간도 달라지므로, 다시 연결할 때 새로 정함
         val from = if (access.history) today.minusYears(HISTORY_YEARS) else settings.since?.let { dayOf(it, zone()) } ?: today.minusDays(SHORT_DAYS)
         val on = HealthState(access).isOn(settings)
-        // 이번에 읽지 못했으면 앞서 읽은 자료를 그대로 둠
-        val data = if (on) source.read(start(from), access.items) ?: now.value.data else HealthData()
-        now.value = HealthState(access, data)
+        // 이번에 읽지 못했으면 앞서 읽은 자료를 그대로 둠. 그 사이 권한을 거둔 정보가 섞여 있으면 두지 않음
+        val earlier = now.value.run { if (access.items.containsAll(this.access?.items.orEmpty())) data else HealthData() }
+        val read = if (on) source.read(start(from), access.items) else HealthData()
+        if (access.items != now.value.access?.items) forget()
+        if (read != null) {
+            // 끝난 지 얼마 되지 않은 운동은 심박이나 거리가 나중에 들어오기도 함
+            known -= read.workouts.filter { it.endAt > clock() - SETTLED_MS }.map { it.id }.toSet()
+            wanted += doubled(read.workouts)
+        }
+        now.value = HealthState(access, read?.detailed() ?: earlier)
+        left = AT_MOST
+        fill()
         access
+    }
+
+    private fun forget() {
+        details.clear()
+        splits.clear()
+        known.clear()
     }
 
     /** 휴대폰의 권한에 맞춰 켜고 끔. 거절한 뒤 휴대폰 설정에서 허용했으면 켜려던 것으로 봄 */
@@ -104,5 +181,10 @@ class Health(
     private companion object {
         const val SHORT_DAYS = 30L
         const val HISTORY_YEARS = 3L
+        const val SETTLED_MS = 86_400_000L
+
+        /** 한 번에 읽는 운동 수 */
+        const val AT_ONCE = 10
+        const val AT_MOST = 300
     }
 }

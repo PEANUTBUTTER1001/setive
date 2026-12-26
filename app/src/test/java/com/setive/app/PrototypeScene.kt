@@ -28,7 +28,9 @@ import com.setive.core.domain.Backup
 import com.setive.core.domain.Messages
 import com.setive.core.domain.exercise.BodyPart
 import com.setive.core.domain.exercise.Equipment
+import com.setive.core.domain.health.Activity
 import com.setive.core.domain.health.Health
+import com.setive.core.domain.health.WatchActivity
 import com.setive.core.domain.health.dayWeights
 import com.setive.core.domain.timer.RestLabel
 import com.setive.core.domain.timer.TimerOptions
@@ -49,12 +51,14 @@ import com.setive.core.domain.workout.ready
 import com.setive.core.domain.workout.settings
 import com.setive.feature.exercise.ExerciseFormScreen
 import com.setive.feature.exercise.ExerciseMenuSheet
+import com.setive.feature.history.AddWatchWorkoutSheet
 import com.setive.feature.history.NewRecordSheet
 import com.setive.feature.history.RecordDeleteSheet
 import com.setive.feature.history.RecordDiscardSheet
 import com.setive.feature.history.RecordEditScreen
 import com.setive.feature.history.RecordMenuSheet
 import com.setive.feature.history.RecordsView
+import com.setive.feature.history.WatchWorkoutSheet
 import com.setive.feature.history.WeightSheet
 import com.setive.feature.history.WorkoutTimeSheet
 import com.setive.feature.routine.RoutineEditScreen
@@ -116,6 +120,7 @@ class PrototypeScene(private val name: String) {
             "doc" -> "document:" + mapOf("help" to Document.Help, "privacy" to Document.Privacy, "terms" to Document.Terms).getValue(it.getString("k")).name
             "set" -> "settings:" + pages.getValue(it.getString("k")).name
             "body" -> "weights"
+            "cardio" -> "cardio:" + if (it.text("t") == "bike") Activity.Bike.name else ""
             else -> n
         }
     }
@@ -201,13 +206,15 @@ class PrototypeScene(private val name: String) {
     @Composable
     private fun Edit(top: JSONObject) = Screen(Modifier.fillMaxSize()) {
         val o = top.getJSONObject("draft")
+        val connected by health.state.collectAsStateWithLifecycle()
         when (top.getString("n")) {
             "routine" -> RoutineEditScreen(
                 PrototypeData.routine(o), top.optBoolean("isNew"), imported = false, ready, editor, format, viewModel.messages,
                 emptyList(), {}, {}, {}, {}, {},
             )
             "record" -> RecordEditScreen(
-                PrototypeData.workout(o, recorded = true), top.optBoolean("isNew"), ready, editor, format, clock::millis, emptyList(), {}, {}, {}, {}, {}, {},
+                PrototypeData.workout(o, recorded = true), top.optBoolean("isNew"), ready, editor, format, clock::millis, emptyList(), {}, {}, {}, {},
+                WatchActivity(connected.shown(ready.records.health), ready.records, clock.millis()), {}, {}, {},
             )
             "exform" -> {
                 val start = ExerciseDraft(
@@ -257,6 +264,17 @@ class PrototypeScene(private val name: String) {
                 val today = LocalDate.now(clock)
                 val day = PrototypeData.day(state.getJSONObject("sheet").getString("day"))
                 WeightSheet(day, ready.records.weights, weights, ready.records.settings.unit, today, editor) {}
+            }
+            "sheet-watch-run", "sheet-watch-walks", "sheet-watch-lift", "sheet-watch-add" -> {
+                val ids = state.getJSONObject("sheet").optJSONArray("ids")?.strings()
+                val connected by health.state.collectAsStateWithLifecycle()
+                val activity = WatchActivity(connected.data, ready.records, clock.millis())
+                val opened = if (ids == null) listOf(activity.missed!!) else activity.workouts.filter { it.id in ids }
+                health.need(opened)
+                opened.singleOrNull()?.let { health.needSplits(it.id) }
+                val read = connected.data.workouts.filter { workout -> opened.any { it.id == workout.id } }
+                if (name == "sheet-watch-add") AddWatchWorkoutSheet(read.single(), ready.records.routines, {}, {})
+                else WatchWorkoutSheet(read, {}, onAdd = if (name == "sheet-watch-lift") ({}) else null)
             }
             "sheet-health-intro" -> HealthIntroSheet({}, {})
             "sheet-goal", "sheet-goal-error" -> StepGoalSheet(ready.records.health.stepGoal, {}) {}

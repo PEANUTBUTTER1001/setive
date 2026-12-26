@@ -22,14 +22,20 @@ data class HealthAccess(
     val canAskHistory: Boolean = true,
 )
 
-enum class Activity(val label: String) {
-    Run("달리기"), Treadmill("러닝머신"), Walk("걷기"), Bike("자전거"), Swim("수영"), Lift("근력 운동"),
+/** 운동의 종류. 걷기와 기타 운동은 유산소로 세지 않음 */
+enum class Activity(val label: String, val cardio: Boolean = true) {
+    Run("달리기"), Treadmill("러닝머신"), Walk("걷기", cardio = false), Bike("자전거"), Swim("수영"), Lift("근력 운동", cardio = false),
+    Hike("등산"), Elliptical("일립티컬"), Row("로잉"), Stairs("계단 오르기"),
 
     /** 위에 없는 종류 */
-    Other("기타 운동"),
+    Other("기타 운동", cardio = false),
+    ;
+
+    /** 1km를 가는 데 걸린 시간으로 빠르기를 견주는 종류 */
+    val hasPace get() = this == Run || this == Treadmill
 }
 
-/** 다른 앱이 남긴 운동 하나. 허용하지 않았거나 재지 않은 값은 null */
+/** 다른 앱이 남긴 운동 하나. 허용하지 않았거나 재지 않은 값과 아직 읽지 않은 값은 null */
 data class WatchWorkout(
     val id: String,
     val type: Activity,
@@ -42,7 +48,14 @@ data class WatchWorkout(
     val heartRate: Int? = null,
     val maxHeartRate: Int? = null,
     val oxygen: Double? = null,
-)
+    /** 1km마다 걸린 시간(초) */
+    val splits: List<Int> = emptyList(),
+) {
+    val durationMs get() = endAt - startAt
+}
+
+/** 운동 하나를 따로 읽어야 아는 값 */
+data class WatchDetail(val meters: Double? = null, val calories: Int? = null, val heartRate: Int? = null, val maxHeartRate: Int? = null)
 
 data class WatchWeight(val at: Long, val app: String, val kg: Double?, val fat: Double?)
 
@@ -74,4 +87,10 @@ interface HealthSource {
 
     /** [from]부터 지금까지 [items]에 든 정보만. 읽지 못했으면 null */
     suspend fun read(from: Long, items: Set<HealthItem>): HealthData?
+
+    /** 운동마다 거리, 칼로리, 심박 가운데 [items]에 든 것. 읽지 못했으면 null */
+    suspend fun details(workouts: List<WatchWorkout>, items: Set<HealthItem>): Map<String, WatchDetail>?
+
+    /** 1km마다 걸린 시간(초). 속도로 계산할 수 없으면 비어 있고, 읽지 못했으면 null */
+    suspend fun splits(workout: WatchWorkout): List<Int>?
 }

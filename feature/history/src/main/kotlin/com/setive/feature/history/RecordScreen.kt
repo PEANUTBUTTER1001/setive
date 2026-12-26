@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,7 @@ import com.setive.core.domain.health.RealSet
 import com.setive.core.domain.health.bodySign
 import com.setive.core.domain.health.bodyText
 import com.setive.core.domain.health.realTop
+import com.setive.core.domain.health.summary
 import com.setive.core.domain.workout.Best
 import com.setive.core.domain.workout.Exercises
 import com.setive.core.domain.workout.Gain
@@ -102,6 +104,7 @@ fun RecordScreen(
     onDeleted: () -> Unit,
     /** 맨몸 종목의 실제 중량에 쓰는 체중. 표시하지 않으면 비어 있음 */
     weights: List<DayWeight>,
+    watch: WatchView,
     /** 요약에서는 홈으로 */
     onBack: () -> Unit,
 ) {
@@ -113,7 +116,7 @@ fun RecordScreen(
     val unit = state.records.settings.unit
     val bests = remember(workout, history) { bestsOf(workout, history, exercises) }
     val gains = remember(workout, history) { gainsOf(workout, history, exercises, unit, bests) }
-    val delete = { sheets.show { close -> RecordDeleteSheet(workout, state, editor, close, onDeleted) } }
+    val delete = { sheets.show { close -> RecordDeleteSheet(workout, state, editor, close, onDeleted, watch.activity.during(workout)) } }
     Column(Modifier.fillMaxSize()) {
         TopBar(if (fresh) "운동 완료" else workout.name, onBack) {
             IconButton(SetiveIcon.Edit, "기록 수정", onEdit)
@@ -129,6 +132,13 @@ fun RecordScreen(
             if (gains.isNotEmpty()) {
                 SectionTitle("지난번보다 늘어난 점")
                 Rows(gains) { GainRow(it, unit) }
+            }
+            val cardio = remember(watch.activity, workout) { watch.activity.cardioDuring(workout) }
+            if (cardio.isNotEmpty()) {
+                LaunchedEffect(cardio) { watch.onNeed(cardio) }
+                SectionTitle("몸 상태")
+                Rows(cardio, Modifier.padding(top = 0.25.rem)) { WatchRow("워치에서 잰 ${it.type.label}", it.summary()) { watch.onOpen(listOf(it)) } }
+                SourceNote(cardio)
             }
             if (workout.note.isNotEmpty()) NoteText(workout.note, Modifier.padding(top = 0.75.rem))
             SectionTitle("종목별 기록")

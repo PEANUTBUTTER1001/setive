@@ -16,15 +16,20 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import com.setive.core.designsystem.SetiveTheme
+import com.setive.core.domain.health.Activity
 import com.setive.core.domain.health.HealthAccess
 import com.setive.core.domain.health.HealthApp
+import com.setive.core.domain.health.HealthData
 import com.setive.core.domain.health.HealthItem
 import com.setive.core.domain.workout.ready
 import com.setive.feature.settings.HealthActions
 import com.setive.feature.workout.Start
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -179,5 +184,156 @@ class HealthFlowTest {
         compose.waitForIdle()
         tap("검색")
         compose.onNode(hasSetTextAction()).assertIsFocused()
+    }
+
+    private val missed get() = app.source.data!!.workouts.last { it.type == Activity.Lift && LocalDate.ofInstant(Instant.ofEpochMilli(it.startAt), ZoneId.systemDefault()) == LocalDate.of(2026, 12, 21) }
+    private val missedNotice = "12월 21일 월 근력 운동 48분"
+
+    private fun described(text: String) = compose.onAllNodes(SemanticsMatcher("설명 '$text'") { node -> node.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().any { text in it } })
+    private fun hasButton(text: String) = described(text).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun missedWorkoutBecomesARecordAtTheWatchTimeOnlyWhenSaved() {
+        open("home-health")
+        val before = records.workouts
+        assertTrue(shown(missedNotice))
+        tap("기록 추가")
+        assertTrue(shown("12월 21일 월 18:20–19:08 운동 추가"))
+        tap("가슴·삼두")
+        assertTrue(shown("18:20–19:08"))
+        assertEquals(before, records.workouts)
+        tap("저장")
+        val added = (records.workouts - before.toSet()).single()
+        assertEquals(missed.startAt to missed.endAt, added.startAt to added.endAt)
+        assertEquals("가슴·삼두", added.name)
+        assertFalse(shown(missedNotice))
+
+        // 그 기록을 지워도 다시 알리지 않고, 되돌리면 표시도 되돌림
+        assertEquals(emptySet<Long>(), records.health.skipped)
+        described("오늘 기록 보기").onLast().tap()
+        described("12월 21일").onLast().performScrollTo().tap()
+        scrollTap("가슴·삼두")
+        button("기록 메뉴").tap()
+        tap("기록 삭제")
+        tap("삭제")
+        assertEquals(before, records.workouts)
+        assertEquals(setOf(missed.startAt), records.health.skipped)
+        tap("되돌리기")
+        assertEquals(emptySet<Long>() to before.size + 1, records.health.skipped to records.workouts.size)
+    }
+
+    @Test
+    fun missedWorkoutCanStartFromChosenExercises() {
+        open("home-health")
+        tap("기록 추가")
+        tap("종목 직접 고르기")
+        assertTrue(shown("전체 부위"))
+        button("뒤로").tap()
+        assertTrue(shown("18:20–19:08"))
+        button("뒤로").tap()
+        assertTrue(shown(missedNotice))
+    }
+
+    @Test
+    fun closedNoticeStaysClosed() {
+        open("home-health")
+        button("안내 닫기").tap()
+        assertFalse(shown(missedNotice))
+        assertEquals(setOf(missed.startAt), records.health.skipped)
+        app.health.refresh()
+        compose.waitForIdle()
+        assertFalse(shown(missedNotice))
+    }
+
+    @Test
+    fun noticeOpensTheWatchWorkout() {
+        open("home-health")
+        tap(missedNotice)
+        assertTrue(shown("18:20–19:08"))
+        assertTrue(shown("닫기"))
+        // 창에서도 기록으로 추가할 수 있음
+        tap("기록 추가")
+        assertTrue(shown("12월 21일 월 18:20–19:08 운동 추가"))
+    }
+
+    @Test
+    fun onlyAllowedValuesAreShown() {
+        open("home-health")
+        val all = app.source.data!!
+        app.source.access = HealthAccess(HealthApp.Ready, setOf(HealthItem.Steps))
+        app.source.data = HealthData(steps = all.steps)
+        app.health.refresh()
+        compose.waitForIdle()
+        assertTrue(hasButton("오늘 7,564걸음"))
+        assertFalse(shown(missedNotice))
+        described("오늘 기록 보기").onLast().tap()
+        tap("통계")
+        assertTrue(shown("하루 평균 걸음"))
+        assertFalse(shown("유산소에 걷기는"))
+        assertFalse(shown("유산소 기록"))
+
+        // 걸음수를 거두고 운동만 허용
+        app.source.access = HealthAccess(HealthApp.Ready, setOf(HealthItem.Exercise))
+        app.source.data = HealthData(workouts = all.workouts)
+        app.health.refresh()
+        compose.waitForIdle()
+        assertFalse(shown("하루 평균"))
+        assertTrue(shown("유산소에 걷기는"))
+    }
+
+    @Test
+    fun nothingIsShownWithoutDataAndEarlierDataSurvivesAFailedRead() {
+        open("home-health")
+        app.source.data = null
+        app.health.refresh()
+        compose.waitForIdle()
+        assertTrue(hasButton("오늘 7,564걸음"))
+        assertTrue(shown(missedNotice))
+
+        app.source.data = HealthData()
+        app.health.refresh()
+        compose.waitForIdle()
+        assertFalse(hasButton("오늘 기록 보기"))
+        assertFalse(shown(missedNotice))
+        assertTrue(shown("다음 루틴"))
+    }
+
+    @Test
+    fun timeIsShownWhenOnlyTheDetailsCannotBeRead() {
+        app = PrototypeScene("home-health")
+        app.source.detailsFail = true
+        app.source.data = app.source.data!!.let { all -> all.copy(workouts = all.workouts.map { it.copy(id = "new-${it.id}") }) }
+        app.health.refresh()
+        compose.setContent { SetiveTheme { app.App() } }
+        described("오늘 기록 보기").onLast().tap()
+        described("12월 23일").onLast().performScrollTo().tap()
+        assertTrue(shown("다른 운동"))
+        assertTrue(shown("35분"))
+        assertFalse(shown("5.3km"))
+
+        // 다시 돌아왔을 때 읽히면 채움
+        app.source.detailsFail = false
+        app.health.refresh()
+        compose.waitForIdle()
+        assertTrue(shown("35분 · 5.3km · 평균 심박 148"))
+        scrollTap("달리기")
+        assertTrue(shown("1km마다 걸린 시간"))
+        scrollTap("닫기")
+        assertFalse(shown("1km마다 걸린 시간"))
+    }
+
+    @Test
+    fun watchTimeIsPutIntoTheSet() {
+        open("record-watch")
+        val start = records.workouts.first { workout -> workout.items.any { it.sets.size == 1 } && shown("워치에서 잰 러닝머신") && workout.name == "아침 유산소" }
+        button("기록 수정").tap()
+        scrollTap("워치 기록 27분 넣기")
+        assertTrue(shown("27분 넣음"))
+        assertFalse(shown("워치 기록 27분 넣기"))
+        assertEquals(start, records.workouts.first { it.id == start.id })
+        tap("저장")
+        val seconds = records.workouts.first { it.id == start.id }.items.first().sets.single().secondsCount!!
+        assertEquals(27.0, seconds / 60, 0.5)
+        assertNotEquals(start.items.first().sets.single().secondsCount!!, seconds, 0.0)
     }
 }
