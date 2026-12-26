@@ -63,9 +63,12 @@ class Health(
         }
     }
 
-    /** 30일보다 전의 기록을 읽는 권한 창을 닫은 뒤 */
+    /** 30일보다 전의 기록을 읽는 권한 창을 닫은 뒤. 두 번 거절하면 창이 열리지 않으므로 허용할 곳을 알림 */
     fun answeredHistory() {
-        scope.launch { if (load()?.history == true) messages.show("이전 기록도 표시합니다") }
+        scope.launch {
+            val access = load() ?: return@launch
+            messages.show(if (access.history) "이전 기록도 표시합니다" else "이전 기록은 설정의 건강 데이터에서 ‘읽을 정보’를 눌러 허용할 수 있습니다")
+        }
     }
 
     private suspend fun turnOnNow() {

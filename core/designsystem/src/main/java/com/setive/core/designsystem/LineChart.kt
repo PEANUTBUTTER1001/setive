@@ -35,6 +35,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
@@ -120,20 +122,22 @@ fun LineChart(
                     )
                     .drawBehind { drawLines(plot, now, color, colors, line.toPx()) },
             )
-            BothEnds(Modifier.padding(top = 0.375.rem)) {
-                listOf(points.first(), points.last()).forEach { Txt(monthDay(dayOf(it.at)), textStyle(0.8125), color = colors.ink2) }
-            }
+            BothEnds(listOf(points.first(), points.last()).map { monthDay(dayOf(it.at)) }, textStyle(0.8125), Modifier.padding(top = 0.375.rem))
         }
     }
 }
 
 /** 둘을 양 끝에 놓음. 한 줄에 들어가지 않으면 제 폭에 비례해 줄임 */
 @Composable
-private fun BothEnds(modifier: Modifier, content: @Composable () -> Unit) {
-    Layout(content, modifier.fillMaxWidth()) { items, constraints ->
+private fun BothEnds(texts: List<String>, style: TextStyle, modifier: Modifier) {
+    val color = LocalColors.current.ink2
+    val measurer = rememberTextMeasurer()
+    // 배치에 쓰는 폭은 점 단위로 올림한 값이라, 한 줄에 들어가는지는 열 배로 키워 잰 폭으로 정함
+    val large = style.merge(TextStyle(fontSize = style.fontSize * 10, lineHeight = style.lineHeight * 10))
+    val real = texts.sumOf { measurer.measure(it, large, softWrap = false).multiParagraph.maxIntrinsicWidth / 10.0 }
+    Layout({ texts.forEach { Txt(it, style, color = color) } }, modifier.fillMaxWidth()) { items, constraints ->
         val widths = items.map { it.maxIntrinsicWidth(Constraints.Infinity) }
-        // 글자 폭은 점 단위로 올림한 값이라 한 점씩은 넘쳐도 줄이지 않음
-        val scale = if (widths.sum() <= constraints.maxWidth + items.size) 1f else constraints.maxWidth / widths.sum().toFloat()
+        val scale = if (real <= constraints.maxWidth) 1f else constraints.maxWidth / widths.sum().toFloat()
         val placed = items.mapIndexed { i, it -> it.measure(Constraints.fixedWidth((widths[i] * scale).toInt())) }
         layout(constraints.maxWidth, placed.maxOf { it.height }) {
             placed.first().placeRelative(0, 0)

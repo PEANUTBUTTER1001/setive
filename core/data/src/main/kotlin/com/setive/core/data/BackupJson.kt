@@ -80,7 +80,7 @@ class BackupJson(private val builtIn: List<Exercise>) : RecordFormat {
                 // 정한 시간을 지운 종목은 비어 있음
                 rest.keys().asSequence().filter { !rest.isNull(it) }.associateWith { rest.getInt(it) }
             }.orEmpty().onEach { (id, sec) -> require(id in byId && sec.isRest()) },
-            weights = data.optJSONArray("body")?.objects().orEmpty().map(::weight).sortedByDescending { it.day }.also { list -> unique(list.map { "${it.day}" }) },
+            weights = (if (data.has("body")) data.getJSONArray("body").objects() else emptyList()).map(::weight).sortedByDescending { it.day }.also { list -> unique(list.map { "${it.day}" }) },
         )
         // 체중이 없던 때의 백업에는 항목 자체가 없음
         Backup(file.getLong("exportedAt"), records.withOwnSetIds(), alerts(settings), hasWeights = data.has("body"))
@@ -190,7 +190,7 @@ class BackupJson(private val builtIn: List<Exercise>) : RecordFormat {
     private fun json(it: BodyWeight) = JSONObject().put("day", "${it.day.year}-${it.day.monthValue}-${it.day.dayOfMonth}").put("w", it.value).put("u", it.unit.label)
 
     private fun weight(o: JSONObject): BodyWeight {
-        val (year, month, day) = o.getString("day").split('-').map { it.toInt() }
+        val (year, month, day) = o.getString("day").split('-').map { it.toInt() }.also { require(it.size == 3) }
         return try {
             BodyWeight(LocalDate.of(year, month, day), o.getDouble("w"), unit(o.getString("u"))).also { require(it.isValid) }
         } catch (error: DateTimeException) {

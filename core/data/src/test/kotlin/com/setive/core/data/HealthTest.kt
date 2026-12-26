@@ -55,6 +55,8 @@ class HealthTest {
         assertEquals(month to setOf(HealthItem.Steps), source.asked)
         assertEquals(steps, shown)
         assertEquals("걸음수와 워치 운동을 표시합니다", messages.current.value!!.text)
+        health.answeredHistory()
+        assertEquals("이전 기록은 설정의 건강 데이터에서 ‘읽을 정보’를 눌러 허용할 수 있습니다", messages.current.value!!.text)
         allow(HealthItem.Steps, history = true)
         health.answeredHistory()
         assertEquals(start(today.minusYears(3)), source.asked!!.first)

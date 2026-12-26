@@ -1,5 +1,6 @@
 package com.setive.core.data
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -56,11 +57,17 @@ object HealthPhone {
 
     fun permissionWindow(): ActivityResultContract<Set<String>, Set<String>> = PermissionController.createRequestPermissionResultContract()
 
-    /** Android 14부터는 이 앱의 권한 화면을 바로 엶 */
-    fun settings(context: Context): Intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-        Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS).putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName)
-    } else {
-        Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+    /** Android 14부터는 이 앱의 권한 화면을 바로 엶. 앱이 직접 열지 못하게 막은 휴대폰에서는 Health Connect의 첫 화면을 엶 */
+    fun openSettings(context: Context) {
+        val home = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return context.startActivity(home)
+        try {
+            context.startActivity(Intent(HealthConnectManager.ACTION_MANAGE_HEALTH_PERMISSIONS).putExtra(Intent.EXTRA_PACKAGE_NAME, context.packageName))
+        } catch (_: SecurityException) {
+            context.startActivity(home)
+        } catch (_: ActivityNotFoundException) {
+            context.startActivity(home)
+        }
     }
 
     /** Google Play의 Health Connect 화면. 설치한 뒤 처음 설정까지 이어짐 */

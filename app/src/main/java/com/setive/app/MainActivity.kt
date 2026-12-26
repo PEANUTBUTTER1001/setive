@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
         val phoneHealth = HealthActions(
             ask = { openHealth { askHealth.launch(HealthPhone.permissions) } },
             askHistory = { openHealth { askHealthHistory.launch(HealthPhone.history) } },
-            openSettings = { openHealth { startActivity(HealthPhone.settings(this)) } },
+            openSettings = { openHealth { HealthPhone.openSettings(this) } },
             getApp = {
                 openingSettings = true
                 runCatching { startActivity(HealthPhone.store(this)) }.onFailure { workouts.messages.show("Google Play를 열 수 없습니다") }

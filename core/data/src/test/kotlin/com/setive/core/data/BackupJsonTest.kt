@@ -136,6 +136,8 @@ class BackupJsonTest {
             "체중 범위" to { it.data.getJSONArray("body").getJSONObject(0).put("w", 301) },
             "체중 날짜" to { it.data.getJSONArray("body").getJSONObject(0).put("day", "2026-2-30") },
             "체중 날짜 형식" to { it.data.getJSONArray("body").getJSONObject(0).put("day", "어제") },
+            "날이 없는 체중" to { it.data.getJSONArray("body").getJSONObject(0).put("day", "2026-12") },
+            "체중 목록 형식" to { it.data.put("body", JSONObject.NULL) },
             "체중 단위" to { it.data.getJSONArray("body").getJSONObject(0).put("u", "st") },
             "같은 날 체중" to { it.data.getJSONArray("body").run { put(JSONObject(getJSONObject(0).toString())) } },
             "기본 휴식" to { it.data.getJSONObject("settings").put("rest", 0) },
